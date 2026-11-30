@@ -38,7 +38,8 @@ namespace Wenku8::Reader
                                 "profile",      "folder",
                                 "settings",     "headphones",
                                 "play",         "pause",
-                                "stop",         "grid"};
+                                "stop",         "grid",
+                                "jump-back",    "jump-forward"};
         QSvgRenderer* renderer(Icon eIcon, const QColor& oColor)
         {
             initializeWenkuIcons();

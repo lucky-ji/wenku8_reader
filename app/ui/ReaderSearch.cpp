@@ -88,6 +88,7 @@ namespace Wenku8::Reader
                 return;
             }
             QGuiApplication::inputMethod()->hide();
+            const auto oFrom = readerPosition();
             if (!m_pReader->findInChapter(strQuery, bBackward))
             {
                 pStatus->setText("本章没有找到匹配的文字，请修改关键词后重试。");
@@ -95,6 +96,10 @@ namespace Wenku8::Reader
                 pRead->setEnabled(false);
                 pPage->setProperty("searchMatchOffset", QVariant());
                 return;
+            }
+            if (!bMobile)
+            {
+                finishReaderJump(oFrom, JumpKind::New);
             }
             if (pPage->property("countedQuery").toString() != strQuery)
             {
@@ -137,12 +142,6 @@ namespace Wenku8::Reader
             }
             strHtml += strSnippet.mid(nPrevious).toHtmlEscaped();
             pPreview->setText(strHtml);
-            if (bMobile)
-            {
-                // popMobilePage restores this anchor after the reader becomes visible.
-                // Keep it in sync instead of restoring the position before search.
-                m_nMobileReaderOffset = nOffset;
-            }
         };
         connect(pSearch, &QLineEdit::textChanged, pPage,
                 [pPage, pSearch, pPrevious, pNext, pRead, pStatus, pPreview]
@@ -174,17 +173,13 @@ namespace Wenku8::Reader
         if (bMobile)
         {
             connect(pRead, &QPushButton::clicked, pPage,
-                    [this, pPage]
+                    [this, pPage, nBook, nChapter]
                     {
                         const QVariant oOffset = pPage->property("searchMatchOffset");
-                        if (!oOffset.isValid())
+                        if (oOffset.isValid() && m_pPages->currentWidget() == pPage &&
+                            m_oBook.m_nId == nBook && m_nChapter == nChapter)
                         {
-                            return;
-                        }
-                        m_nMobileReaderOffset = oOffset.toInt();
-                        while (!m_vMobileHistory.isEmpty() && m_pPages->currentIndex() >= 4)
-                        {
-                            popMobilePage();
+                            jumpToReaderPosition(nChapter, oOffset.toInt());
                         }
                     });
             pushMobilePage(pPage, "章内查找");

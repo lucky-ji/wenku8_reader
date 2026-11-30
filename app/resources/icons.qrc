@@ -30,5 +30,7 @@
 <file alias="pause.svg">assets/icons/pause.svg</file>
 <file alias="stop.svg">assets/icons/stop.svg</file>
 <file alias="grid.svg">assets/icons/grid.svg</file>
+<file alias="jump-back.svg">assets/icons/jump-back.svg</file>
+<file alias="jump-forward.svg">assets/icons/jump-forward.svg</file>
 </qresource></RCC>
 

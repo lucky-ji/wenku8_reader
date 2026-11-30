@@ -33,6 +33,7 @@ namespace Wenku8::Reader
     }
     void ClientWindow::updateReaderFooter()
     {
+        updateReaderJumpActions();
         if (m_nChapter < 0)
             return;
         updateReaderProgress();
@@ -51,6 +52,119 @@ namespace Wenku8::Reader
         m_pNext->setEnabled(m_pRead->isEnabled() &&
                             (m_nChapter + 1 < m_vFlat.size() ||
                              (bPaged && m_pReader->pageNumber() < m_pReader->pageCount())));
+    }
+    ClientWindow::ReaderPosition ClientWindow::readerPosition() const
+    {
+        return {m_nChapter, m_pPages->currentIndex() == 3 ? m_pReader->readingPosition()
+                                                        : m_nMobileReaderOffset};
+    }
+    void ClientWindow::updateReaderJumpActions()
+    {
+        if (!m_pReaderJumpBack || !m_pReaderJumpForward)
+        {
+            return;
+        }
+        const bool bCanJump = m_pPages->currentIndex() == 3 && canReadBook() && m_nChapter >= 0 &&
+                              !m_bLoadingBusy && !m_bRestoring;
+        m_pReaderJumpBack->setEnabled(bCanJump && !m_vReaderBack.isEmpty());
+        m_pReaderJumpForward->setEnabled(bCanJump && !m_vReaderForward.isEmpty());
+    }
+    void ClientWindow::discardPendingReaderJump()
+    {
+        if (m_oPendingReaderJump)
+        {
+            m_oPendingReaderJump.reset();
+            ++m_nBusinessContext;
+            updateNetworkActions();
+        }
+    }
+    void ClientWindow::jumpToReaderPosition(int nChapter, int nOffset)
+    {
+        if (!canReadBook() || m_bLoadingBusy || m_bRestoring || nChapter < 0 ||
+            nChapter >= m_vFlat.size() || m_nChapter < 0 ||
+            (m_pPages->currentIndex() != 3 && !m_vMobileHistory.contains(3)))
+        {
+            return;
+        }
+        const auto oFrom = readerPosition();
+        while (!m_vMobileHistory.isEmpty() && m_pPages->currentIndex() >= 4)
+        {
+            popMobilePage(false);
+        }
+        if (m_pPages->currentIndex() == 3)
+        {
+            applyReaderJump({oFrom, {nChapter, nOffset}, JumpKind::New});
+        }
+    }
+    void ClientWindow::moveReaderHistory(bool bBackward)
+    {
+        if (m_pPages->currentIndex() != 3 || !canReadBook() || m_nChapter < 0 ||
+            m_bLoadingBusy || m_bRestoring)
+        {
+            return;
+        }
+        const auto oFrom = readerPosition();
+        auto& vSource = bBackward ? m_vReaderBack : m_vReaderForward;
+        while (!vSource.isEmpty() && vSource.last() == oFrom)
+        {
+            vSource.removeLast();
+        }
+        if (!vSource.isEmpty())
+        {
+            applyReaderJump({oFrom, vSource.last(), bBackward ? JumpKind::Back : JumpKind::Forward});
+        }
+        updateReaderJumpActions();
+    }
+    void ClientWindow::applyReaderJump(const ReaderJump& oJump)
+    {
+        if (oJump.m_oTarget.m_nChapter != m_nChapter)
+        {
+            // Preserve the previous anchor if a cross-chapter load fails.
+            if (!(readerPosition() == oJump.m_oFrom))
+            {
+                m_pReader->restorePosition(oJump.m_oFrom.m_nOffset);
+            }
+            openChapter(oJump.m_oTarget.m_nChapter, oJump);
+            return;
+        }
+        if (m_pReadAloud)
+        {
+            m_pReadAloud->setFollow(false);
+        }
+        m_pReader->restorePosition(oJump.m_oTarget.m_nOffset);
+        finishReaderJump(oJump.m_oFrom, oJump.m_eKind);
+        saveProgress();
+    }
+    void ClientWindow::finishReaderJump(ReaderPosition oFrom, JumpKind eKind)
+    {
+        if (eKind == JumpKind::New && oFrom == readerPosition())
+        {
+            return;
+        }
+        discardPendingReaderJump();
+        auto& vDestination = eKind == JumpKind::Back ? m_vReaderForward : m_vReaderBack;
+        switch (eKind)
+        {
+        case JumpKind::New:
+            m_vReaderForward.clear();
+            break;
+        case JumpKind::Back:
+            m_vReaderBack.removeLast();
+            break;
+        case JumpKind::Forward:
+            m_vReaderForward.removeLast();
+            break;
+        }
+        if (vDestination.isEmpty() || !(vDestination.last() == oFrom))
+        {
+            constexpr int nHistoryLimit = 40;
+            if (vDestination.size() >= nHistoryLimit)
+            {
+                vDestination.removeFirst();
+            }
+            vDestination.append(oFrom);
+        }
+        updateReaderJumpActions();
     }
     void ClientWindow::updateReaderProgress()
     {

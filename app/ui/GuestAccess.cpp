@@ -179,6 +179,9 @@ namespace Wenku8::Reader
             m_bRestoring = false;
             m_vFlat.clear();
             m_oBook = {};
+            m_vReaderBack.clear();
+            m_vReaderForward.clear();
+            m_oPendingReaderJump.reset();
             m_nChapter = -1;
             m_nPendingChapter = -1;
             m_pReader->showChapter({}, {}, {});

@@ -19,6 +19,53 @@ namespace Wenku8::Reader
 {
     using namespace PageControls;
 
+    namespace
+    {
+        void focusReaderPanelContent(QDockWidget* pDock)
+        {
+            auto* pBody = pDock && pDock->widget()
+                              ? pDock->widget()->findChild<QStackedWidget*>("readerPanelBody")
+                              : nullptr;
+            auto* pPage = pBody ? pBody->currentWidget() : nullptr;
+            if (!pPage)
+            {
+                return;
+            }
+            for (const auto* pName : {"readerSearchInput", "readerContentsSearch"})
+            {
+                if (auto* pSearch = pPage->findChild<QLineEdit*>(pName))
+                {
+                    pSearch->setFocus(Qt::ShortcutFocusReason);
+                    pSearch->selectAll();
+                    return;
+                }
+            }
+            if (auto* pBookmarks = pPage->findChild<QListWidget*>("bookmarkItems"))
+            {
+                if (pBookmarks->isVisible() && pBookmarks->count() > 0)
+                {
+                    if (pBookmarks->currentRow() < 0)
+                    {
+                        pBookmarks->setCurrentRow(0);
+                    }
+                    pBookmarks->setFocus(Qt::ShortcutFocusReason);
+                    return;
+                }
+            }
+            // Prefer an actionable control over a scroll-area frame on pages
+            // such as read aloud or an empty bookmark list.
+            for (auto* pAction : pPage->findChildren<QPushButton*>())
+            {
+                if (pAction->isVisible() && pAction->isEnabled() &&
+                    pAction->focusPolicy() != Qt::NoFocus)
+                {
+                    pAction->setFocus(Qt::ShortcutFocusReason);
+                    return;
+                }
+            }
+        }
+    } // namespace
+
     void ClientWindow::initializeDesktopReaderPanelShortcut()
     {
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
@@ -26,6 +73,30 @@ namespace Wenku8::Reader
         pToggle->setObjectName("readerSidebarShortcut");
         pToggle->setAutoRepeat(false);
         connect(pToggle, &QShortcut::activated, this, &ClientWindow::toggleDesktopReaderPanel);
+        auto* pFocus = new QShortcut(QKeySequence(Qt::Key_F6), this);
+        pFocus->setObjectName("readerPanelFocusShortcut");
+        pFocus->setAutoRepeat(false);
+        connect(pFocus, &QShortcut::activated, this,
+                [this]
+                {
+                    if (mobileMode() || !canReadBook() || m_bLoadingBusy || m_bRestoring ||
+                        m_pPages->currentIndex() != 3 || QApplication::activePopupWidget() ||
+                        QApplication::activeModalWidget())
+                    {
+                        return;
+                    }
+                    if (m_pReaderDock && m_pReaderDock->isVisible() &&
+                        m_pReaderDock->isAncestorOf(QApplication::focusWidget()))
+                    {
+                        m_pReader->setFocus(Qt::ShortcutFocusReason);
+                        return;
+                    }
+                    if (!m_pReaderDock || !m_pReaderDock->isVisible())
+                    {
+                        toggleDesktopReaderPanel();
+                    }
+                    focusReaderPanelContent(m_pReaderDock);
+                });
 #endif
     }
 
@@ -81,12 +152,7 @@ namespace Wenku8::Reader
         }
         m_bReaderDockRequested = true;
         m_pReaderDock->show();
-        auto* pBody = m_pReaderDock->widget()->findChild<QStackedWidget*>("readerPanelBody");
-        if (auto* pSearch = pBody->currentWidget()->findChild<QLineEdit*>("readerSearchInput"))
-        {
-            pSearch->setFocus(Qt::ShortcutFocusReason);
-            pSearch->selectAll();
-        }
+        focusReaderPanelContent(m_pReaderDock);
         return true;
     }
 
@@ -136,7 +202,19 @@ namespace Wenku8::Reader
             m_pReaderDock->setFeatures(QDockWidget::DockWidgetClosable |
                                        QDockWidget::DockWidgetMovable);
             m_pReaderDock->setMinimumWidth(292);
-            addDockWidget(Qt::RightDockWidgetArea, m_pReaderDock);
+            const int nSavedSide = m_oSettings.value("readerDock/side", int(Qt::RightDockWidgetArea)).toInt();
+            const auto eSide = nSavedSide == int(Qt::LeftDockWidgetArea)
+                                   ? Qt::LeftDockWidgetArea
+                                   : Qt::RightDockWidgetArea;
+            addDockWidget(eSide, m_pReaderDock);
+            connect(m_pReaderDock, &QDockWidget::dockLocationChanged, this,
+                    [this](Qt::DockWidgetArea eArea)
+                    {
+                        if (eArea == Qt::LeftDockWidgetArea || eArea == Qt::RightDockWidgetArea)
+                        {
+                            m_oSettings.setValue("readerDock/side", int(eArea));
+                        }
+                    });
             connect(m_pReaderDock, &QDockWidget::visibilityChanged, this,
                     [this](bool bVisible)
                     {
@@ -149,9 +227,15 @@ namespace Wenku8::Reader
             auto* pHost = new QWidget;
             auto* pLayout = new QVBoxLayout(pHost);
             pLayout->setContentsMargins(8, 8, 8, 8);
-            pLayout->setSpacing(8);
+            pLayout->setSpacing(10);
+            auto* pHeading = new QLabel;
+            pHeading->setObjectName("settingsSectionTitle");
+            pHeading->setProperty("readerPanelHeading", true);
+            pHeading->setTextFormat(Qt::PlainText);
+            pLayout->addWidget(pHeading);
             auto* pGroup = new QWidget;
             pGroup->setObjectName("controlGroup");
+            pGroup->setAccessibleName("阅读侧栏功能");
             auto* pTabs = new QHBoxLayout(pGroup);
             pTabs->setContentsMargins(4, 4, 4, 4);
             pTabs->setSpacing(4);
@@ -163,7 +247,7 @@ namespace Wenku8::Reader
                 auto* pAction = new QPushButton(oTab.m_strLabel);
                 pAction->setObjectName("readerPanelTab" + QString::number(nIndex));
                 pAction->setAccessibleName(oTab.m_strTitle);
-                pAction->setToolTip(oTab.m_strTitle);
+                pAction->setToolTip(oTab.m_strTitle + QString("（侧栏中 Ctrl+Alt+%1）").arg(nIndex + 1));
                 pAction->setCursor(Qt::PointingHandCursor);
                 pAction->setProperty("settingsCompactAction", true);
                 pAction->setCheckable(true);
@@ -192,11 +276,20 @@ namespace Wenku8::Reader
                                 }
                             }
                         });
+                auto* pShortcut = new QShortcut(
+                    QKeySequence(Qt::CTRL | Qt::ALT | (Qt::Key_1 + nIndex)), m_pReaderDock);
+                pShortcut->setObjectName("readerPanelTabShortcut" + QString::number(nIndex));
+                pShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+                pShortcut->setAutoRepeat(false);
+                connect(pShortcut, &QShortcut::activated, pAction, &QPushButton::click);
             }
             pLayout->addWidget(pGroup);
             auto* pBody = new QStackedWidget;
             pBody->setObjectName("readerPanelBody");
             pLayout->addWidget(pBody, 1);
+            auto* pKeyboardHint = paragraph("Ctrl+Alt+1–4 切换功能 · F6 返回正文", "settingsHint");
+            pKeyboardHint->setAccessibleName("阅读侧栏键盘操作提示");
+            pLayout->addWidget(pKeyboardHint);
             m_pReaderDock->setWidget(pHost);
         }
         auto* pHost = m_pReaderDock->widget();
@@ -220,6 +313,14 @@ namespace Wenku8::Reader
                 break;
             }
         }
+        for (auto* pLabel : pHost->findChildren<QLabel*>())
+        {
+            if (pLabel->property("readerPanelHeading").toBool())
+            {
+                pLabel->setText(strTitle);
+                break;
+            }
+        }
         m_bReaderDockRequested = true;
         applyTheme(pHost, m_eTheme);
         m_pReaderDock->show();
@@ -227,6 +328,7 @@ namespace Wenku8::Reader
         {
             resizeDocks({m_pReaderDock}, {348}, Qt::Horizontal);
         }
+        focusReaderPanelContent(m_pReaderDock);
     }
     void ClientWindow::showDesktopBookmarks()
     {
@@ -251,11 +353,17 @@ namespace Wenku8::Reader
         pList->setObjectName("bookmarkItems");
         pList->setWordWrap(true);
         pList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        pList->setToolTip("双击书签或选中后按 Enter，跳转到保存的位置");
+        pList->setAccessibleName("本书书签");
+        pList->setToolTip("双击或 Enter 阅读书签；Delete 删除选中项；" +
+                          QKeySequence(QKeySequence::Undo).toString(QKeySequence::NativeText) +
+                          " 撤销删除");
         pLayout->addWidget(pList, 1);
         auto* pRemove = new QPushButton("删除选中书签");
+        pRemove->setToolTip("删除选中的书签（Delete）");
         pRemove->setObjectName("removeBookmark");
         auto* pUndo = new QPushButton("撤销删除");
+        pUndo->setToolTip("撤销最近一次书签删除（" +
+                          QKeySequence(QKeySequence::Undo).toString(QKeySequence::NativeText) + "）");
         pUndo->setObjectName("undoDesktopBookmark");
         pUndo->hide();
         pLayout->addWidget(pRemove);
@@ -273,6 +381,10 @@ namespace Wenku8::Reader
         };
         auto fnReload = [this, pEntries, pList, pEmpty, pRemove, nBook]
         {
+            const int nPreviousRow = pList->currentRow();
+            const QString strPreviousId = nPreviousRow >= 0 && nPreviousRow < pEntries->size()
+                                              ? pEntries->at(nPreviousRow).m_strId
+                                              : QString();
             *pEntries = m_pReadingState->bookmarks(nBook);
             pList->clear();
             for (const auto& oEntry : *pEntries)
@@ -284,6 +396,19 @@ namespace Wenku8::Reader
             pEmpty->setVisible(pEntries->isEmpty());
             pList->setVisible(!pEntries->isEmpty());
             pRemove->setEnabled(false);
+            if (!pEntries->isEmpty())
+            {
+                int nSelectedRow = qBound(0, nPreviousRow, pEntries->size() - 1);
+                for (int nRow = 0; nRow < pEntries->size(); ++nRow)
+                {
+                    if (pEntries->at(nRow).m_strId == strPreviousId)
+                    {
+                        nSelectedRow = nRow;
+                        break;
+                    }
+                }
+                pList->setCurrentRow(nSelectedRow);
+            }
         };
         connect(pAdd, &QPushButton::clicked, pPage,
                 [this, fnCurrentPage, fnReload]
@@ -310,28 +435,13 @@ namespace Wenku8::Reader
                         return;
                     }
                     const auto oEntry = pEntries->at(nRow);
-                    if (m_pReadAloud)
-                    {
-                        m_pReadAloud->setFollow(false);
-                    }
                     for (int nIndex = 0; nIndex < m_vFlat.size(); ++nIndex)
                     {
-                        if (m_vFlat[nIndex].m_nId != oEntry.m_nChapter)
+                        if (m_vFlat[nIndex].m_nId == oEntry.m_nChapter)
                         {
-                            continue;
+                            jumpToReaderPosition(nIndex, oEntry.m_nOffset);
+                            break;
                         }
-                        if (nIndex == m_nChapter)
-                        {
-                            m_pReader->restorePosition(oEntry.m_nOffset);
-                            updateReaderFooter();
-                            saveProgress();
-                        }
-                        else
-                        {
-                            m_nRestoreOffset = oEntry.m_nOffset;
-                            openChapter(nIndex);
-                        }
-                        break;
                     }
                 });
         connect(pRemove, &QPushButton::clicked, pPage,
@@ -347,6 +457,14 @@ namespace Wenku8::Reader
                     fnReload();
                     pUndo->show();
                     pUndoTimer->start(5000);
+                    if (pList->isVisible())
+                    {
+                        pList->setFocus(Qt::ShortcutFocusReason);
+                    }
+                    else
+                    {
+                        pUndo->setFocus(Qt::ShortcutFocusReason);
+                    }
                 });
         connect(pUndo, &QPushButton::clicked, pPage,
                 [this, pDeleted, pUndo, pUndoTimer, fnReload, fnCurrentPage, nBook]
@@ -367,7 +485,24 @@ namespace Wenku8::Reader
                     pDeleted->reset();
                     pUndo->hide();
                 });
+        auto* pDeleteShortcut = new QShortcut(QKeySequence(Qt::Key_Delete), pList);
+        pDeleteShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        pDeleteShortcut->setAutoRepeat(false);
+        connect(pDeleteShortcut, &QShortcut::activated, pRemove, &QPushButton::click);
+        auto* pUndoShortcut = new QShortcut(QKeySequence::Undo, pPage);
+        pUndoShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        pUndoShortcut->setAutoRepeat(false);
+        connect(pUndoShortcut, &QShortcut::activated, pPage,
+                [pUndo]
+                {
+                    if (pUndo->isVisible() && pUndo->isEnabled())
+                    {
+                        pUndo->click();
+                    }
+                });
         fnReload();
         showReaderPanel(pPage, "书签");
+        pRemove->setEnabled(fnCurrentPage() && pList->currentRow() >= 0 &&
+                            pList->currentRow() < pEntries->size());
     }
 } // namespace Wenku8::Reader

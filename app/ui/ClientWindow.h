@@ -8,6 +8,7 @@
 #include <QSettings>
 #include <QSet>
 #include <QPointer>
+#include <optional>
 class QLabel;
 class QBoxLayout;
 class QLineEdit;
@@ -118,6 +119,30 @@ namespace Wenku8::Reader
         bool m_bDetailFiltering = false;
         int m_nSection = 0, m_nChapter = -1, m_nPendingChapter = -1,
             m_nRestoreOffset = -1, m_nFontSize = 18, m_nStartupNovel = 0;
+        struct ReaderPosition
+        {
+            int m_nChapter;
+            int m_nOffset;
+
+            bool operator==(const ReaderPosition& oOther) const
+            {
+                return m_nChapter == oOther.m_nChapter && m_nOffset == oOther.m_nOffset;
+            }
+        };
+        enum class JumpKind
+        {
+            New,
+            Back,
+            Forward
+        };
+        struct ReaderJump
+        {
+            ReaderPosition m_oFrom;
+            ReaderPosition m_oTarget;
+            JumpKind m_eKind;
+        };
+        QVector<ReaderPosition> m_vReaderBack, m_vReaderForward;
+        std::optional<ReaderJump> m_oPendingReaderJump;
         std::unique_ptr<NovelDownloader> m_pStore;
         OnlineSession* m_pSession = nullptr;
         Wenku8::Novel m_oBook;
@@ -138,6 +163,7 @@ namespace Wenku8::Reader
                     *m_pDownload = nullptr, *m_pLocalDownload = nullptr, *m_pShelfAdd = nullptr,
                     *m_pFullscreen = nullptr, *m_pPrevious = nullptr, *m_pNext = nullptr;
         QPushButton* m_pReaderContents = nullptr;
+        QPushButton *m_pReaderJumpBack = nullptr, *m_pReaderJumpForward = nullptr;
         QBoxLayout* m_pReaderActionLayout = nullptr;
         QVector<QPushButton*> m_vReaderQuickActions;
         QSlider* m_pReaderProgress = nullptr;
@@ -187,7 +213,7 @@ namespace Wenku8::Reader
         bool returnToLibrary();
         void setLibraryPosition(QListWidgetItem*, const ReadingEntry&);
         void pushMobilePage(QWidget*, const QString&);
-        void popMobilePage();
+        void popMobilePage(bool bRestoreReader = true);
         void clearMobilePages();
         void showMobileAppearance();
         void showMobileReaderTools();
@@ -209,6 +235,13 @@ namespace Wenku8::Reader
         void showDesktopBookmarks();
         void updateReaderProgress();
         void updateReaderPositionText(int nPermille);
+        ReaderPosition readerPosition() const;
+        void updateReaderJumpActions();
+        void jumpToReaderPosition(int nChapter, int nOffset);
+        void moveReaderHistory(bool bBackward);
+        void applyReaderJump(const ReaderJump&);
+        void finishReaderJump(ReaderPosition, JumpKind);
+        void discardPendingReaderJump();
         void saveReaderPreferences();
         void updateReaderFooter();
         void turnReaderPage(int nDirection);
@@ -253,7 +286,7 @@ namespace Wenku8::Reader
         void updateBookDetailProgress();
         void updateBookDetailFilter();
         void updateBookDetailLayout(bool bMobile, bool bLandscape);
-        void openChapter(int);
+        void openChapter(int, std::optional<ReaderJump> oJump = std::nullopt);
         void renderChapter(const QString&);
         QString progressKey() const;
         void saveProgress(bool bVisited = false);

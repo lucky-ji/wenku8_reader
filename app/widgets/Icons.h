@@ -37,7 +37,9 @@ namespace Wenku8::Reader
         Play,
         Pause,
         Stop,
-        Grid
+        Grid,
+        JumpBack,
+        JumpForward
     };
     QIcon makeIcon(Icon, const QColor& oNormal, const QColor& oDisabled, const QColor& oActive);
     void setButtonIcon(QAbstractButton*, Icon);

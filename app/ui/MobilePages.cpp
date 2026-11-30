@@ -56,7 +56,7 @@ namespace Wenku8::Reader
         m_pPages->setCurrentIndex(nIndex);
         adaptLayout();
     }
-    void ClientWindow::popMobilePage()
+    void ClientWindow::popMobilePage(bool bRestoreReader)
     {
         if (m_vMobileHistory.isEmpty())
             return;
@@ -67,7 +67,7 @@ namespace Wenku8::Reader
         {
             nTarget = 0;
         }
-        if (nTarget == 3)
+        if (nTarget == 3 && bRestoreReader)
             m_bRestoring = true;
         m_pPages->returnTo(nTarget);
         m_pPages->removeWidget(pOld);
@@ -83,7 +83,7 @@ namespace Wenku8::Reader
                 }
             });
         }
-        else if (nTarget == 3)
+        else if (nTarget == 3 && bRestoreReader)
         {
             const auto nGeneration = ++m_nRestoreGeneration;
             QTimer::singleShot(0, this,
@@ -544,21 +544,7 @@ namespace Wenku8::Reader
                 pHint->setText("这条书签的章节已不在当前目录中。");
                 return;
             }
-            const bool bSameChapter = nTarget == m_nChapter;
-            if (m_pReadAloud)
-            {
-                m_pReadAloud->setFollow(false);
-            }
-            m_nMobileReaderOffset = oEntry.m_nOffset;
-            while (!m_vMobileHistory.isEmpty() && m_pPages->currentIndex() >= 4)
-            {
-                popMobilePage();
-            }
-            if (!bSameChapter)
-            {
-                m_nRestoreOffset = oEntry.m_nOffset;
-                openChapter(nTarget);
-            }
+            jumpToReaderPosition(nTarget, oEntry.m_nOffset);
         };
         connect(pList, &QListWidget::itemClicked, pPage, fnActivate);
         connect(pList, &QListWidget::itemActivated, pPage, fnActivate);

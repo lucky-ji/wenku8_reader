@@ -52,6 +52,7 @@
 #include <QSignalBlocker>
 #include <algorithm>
 #include <functional>
+#include <utility>
 #include <QShortcut>
 #include <QDialog>
 #include <QDockWidget>
@@ -1045,7 +1046,9 @@ namespace Wenku8::Reader
                 "方向键：移动选中项\nEnter：打开选中的小说\nAlt+1 至 Alt+4：切换书库栏目\n\n"
                 "阅读\nCtrl+F：章内查找\nF3 / Shift+F3：下一处 / 上一处\n"
                 "Ctrl+D：添加当前位置书签\nAlt+← / Alt+→：上一章 / 下一章\n"
+                "Ctrl+Alt+← / Ctrl+Alt+→：返回跳转前位置 / 前进\n"
                 "Ctrl+Shift+S：开关阅读侧栏\n目录筛选框中按 Enter：打开第一项\n"
+                "F6：在正文和侧栏之间切换焦点\nCtrl+Alt+1 至 Ctrl+Alt+4：切换侧栏功能\n"
                 "PageUp / PageDown、← / →：正文聚焦时翻页\nF11：切换全屏\nEsc：关闭侧栏或退出全屏");
         });
         const QStringList vInfoTitles{"版本说明", "更新日志", "开源许可"};
@@ -1244,6 +1247,7 @@ namespace Wenku8::Reader
                 {
                     if (m_pReader)
                         adaptLayout();
+                    updateReaderJumpActions();
                     if (m_pDetailProgress && m_pPages->currentIndex() == 2)
                     {
                         updateBookDetailProgress();
@@ -1832,6 +1836,39 @@ namespace Wenku8::Reader
         m_pReaderProgressPercent->setMinimumWidth(70);
         m_pReaderProgressPercent->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         pSeekRow->addWidget(m_pReaderProgressPercent);
+        auto* pJumpControls = new QWidget;
+        pJumpControls->setProperty("settingsStepper", true);
+        pJumpControls->setAttribute(Qt::WA_StyledBackground);
+        auto* pJumpRow = new QHBoxLayout(pJumpControls);
+        pJumpRow->setContentsMargins(2, 2, 2, 2);
+        pJumpRow->setSpacing(0);
+        for (bool bBackward : {true, false})
+        {
+            const QString strName = bBackward ? "返回跳转前的位置" : "前进到下一跳转位置";
+            auto* pJump = button({}, bBackward ? "readerJumpBack" : "readerJumpForward");
+            pJump->setFixedWidth(42);
+            pJump->setAccessibleName(strName);
+            pJump->setToolTip(strName);
+            pJump->setProperty("settingsCompactAction", true);
+            pJump->setEnabled(false);
+            setButtonIcon(pJump, bBackward ? Icon::JumpBack : Icon::JumpForward);
+            pJumpRow->addWidget(pJump);
+            (bBackward ? m_pReaderJumpBack : m_pReaderJumpForward) = pJump;
+            connect(pJump, &QPushButton::clicked, this, [this, bBackward]
+            {
+                moveReaderHistory(bBackward);
+            });
+            auto* pKey = new QShortcut(QKeySequence(bBackward ? "Ctrl+Alt+Left" : "Ctrl+Alt+Right"), this);
+            pKey->setAutoRepeat(false);
+            connect(pKey, &QShortcut::activated, this, [this, bBackward]
+            {
+                if (!mobileMode())
+                {
+                    moveReaderHistory(bBackward);
+                }
+            });
+        }
+        pSeekRow->addWidget(pJumpControls);
         pFooterLayout->addLayout(pSeekRow);
         auto fnSeekProgress = [this]
         {
@@ -1844,7 +1881,9 @@ namespace Wenku8::Reader
             {
                 m_pReadAloud->setFollow(false);
             }
+            const auto oFrom = readerPosition();
             m_pReader->seekChapterProgress(m_pReaderProgress->value());
+            finishReaderJump(oFrom, JumpKind::New);
             updateReaderProgress();
             saveProgress();
         };
@@ -2400,6 +2439,9 @@ namespace Wenku8::Reader
         m_bLocalBook = bLocal;
         m_vFlat.clear();
         m_nChapter = -1;
+        m_vReaderBack.clear();
+        m_vReaderForward.clear();
+        m_oPendingReaderJump.reset();
         m_pToc->clear();
         m_bDetailFiltering = false;
         for (const auto& oVolume : vVolumes)
@@ -2489,7 +2531,7 @@ namespace Wenku8::Reader
             m_pToc->scrollToItem(pTarget);
         }
     }
-    void ClientWindow::openChapter(int nIndex)
+    void ClientWindow::openChapter(int nIndex, std::optional<ReaderJump> oJump)
     {
 #ifdef WENKU8_CLIENT_ONLINE
         if (!m_bLocalBook && m_pSession && m_pSession->busy())
@@ -2507,6 +2549,7 @@ namespace Wenku8::Reader
         updateNetworkActions();
         saveProgress();
         m_nPendingChapter = nIndex;
+        m_oPendingReaderJump = std::move(oJump);
         if (m_bLocalBook)
         {
             try
@@ -2515,6 +2558,8 @@ namespace Wenku8::Reader
             }
             catch (const std::exception&)
             {
+                m_oPendingReaderJump.reset();
+                m_nRestoreOffset = -1;
                 message("本地章节无法读取，请重新下载这本小说。");
                 if (m_nSpeechPendingBook != 0)
                 {
@@ -2533,6 +2578,7 @@ namespace Wenku8::Reader
     {
         if (!canReadBook() || m_nPendingChapter < 0 || m_nPendingChapter >= m_vFlat.size())
             return;
+        const auto oJump = std::exchange(m_oPendingReaderJump, std::nullopt);
         const bool bSpeechResume = m_pReadAloud &&
             m_pReadAloud->state() == ReadAloudController::State::WaitingChapter &&
             m_nSpeechPendingBook == m_oBook.m_nId && m_nSpeechPendingChapter == m_nPendingChapter;
@@ -2576,20 +2622,26 @@ namespace Wenku8::Reader
         m_pReadTitle->setToolTip(m_pReadTitle->text());
         updateReaderFooter();
         auto oSaved = m_pReadingState->position(m_oBook.m_nId);
-        int nOffset = m_nRestoreOffset >= 0 ? m_nRestoreOffset
+        int nOffset = oJump ? oJump->m_oTarget.m_nOffset
+                      : m_nRestoreOffset >= 0 ? m_nRestoreOffset
                       : oSaved && oSaved->m_nChapter == m_vFlat[m_nChapter].m_nId
                           ? oSaved->m_nOffset
                           : 0;
         m_nRestoreOffset = -1;
         m_pReader->restorePosition(nOffset);
         QTimer::singleShot(0, this,
-                           [this, nGeneration, nOffset, bSpeechResume, bSpeechPage]
+                           [this, nGeneration, nOffset, bSpeechResume, bSpeechPage, oJump]
                            {
                                if (nGeneration != m_nRestoreGeneration || !m_pReadAloud || !canReadBook() ||
                                    m_pPages->currentIndex() != 3)
                                    return;
                                m_pReader->restorePosition(nOffset);
                                m_bRestoring = false;
+                               if (oJump)
+                               {
+                                   finishReaderJump(oJump->m_oFrom, oJump->m_eKind);
+                               }
+                               updateReaderJumpActions();
                                saveProgress(true);
                                highlightChapter();
                                const bool bStillWaiting = bSpeechResume &&
@@ -2798,6 +2850,7 @@ namespace Wenku8::Reader
         m_pCards->setEnabled(!bBusy || bAppending);
         updateDesktopLibraryLayout();
         updateReaderProgress();
+        updateReaderJumpActions();
         updateVolumePaging();
         updateNetworkActions();
         if (!bBusy && m_pPages->currentIndex() == 1 && m_pCount->text().contains("正在"))
@@ -3036,6 +3089,7 @@ namespace Wenku8::Reader
         if (m_pPages->currentIndex() == 3)
         {
             saveProgress();
+            discardPendingReaderJump();
             ++m_nRestoreGeneration;
             m_bRestoring = false;
             m_bReaderToolsOpen = false;
