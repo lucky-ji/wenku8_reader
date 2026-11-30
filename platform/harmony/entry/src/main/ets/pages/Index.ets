@@ -66,6 +66,9 @@ struct Index
   @State private vVolumes: NativeVolume[] = [];
   @State private vChapters: NativeChapter[] = [];
   @State private strFilter: string = '';
+  @State private m_bReaderContents: boolean = false;
+  @State private m_strReaderContentsFilter: string = '';
+  @State private m_strReaderContentsStatus: string = '';
   @State private nChapter: number = 0;
   @State private vBlocks: ChapterBlock[] = [];
   @State private vBitmaps: Bitmap[] = [];
@@ -353,6 +356,7 @@ struct Index
     this.saveSpot();
     this.closeLogin();
     this.nSection = nTab;
+    this.m_bReaderContents = false;
     this.strPage = 'library';
     this.strQuery = '';
     this.strSearch = '';
@@ -517,8 +521,17 @@ struct Index
       return;
     }
     this.saveSpot();
+    const bFromContents = this.m_bReaderContents;
+    const strReaderStatus = this.strStatus;
     this.bBusy = true;
-    this.strStatus = '';
+    if (bFromContents)
+    {
+      this.m_strReaderContentsStatus = '';
+    }
+    else
+    {
+      this.strStatus = '';
+    }
     try
     {
       const oInput: NativeRequest = {
@@ -531,6 +544,8 @@ struct Index
       this.vBlocks = this.splitChapter(oResult.text ?? '');
       this.vBitmaps = [];
       this.bRestoring = true;
+      this.m_bReaderContents = false;
+      this.strStatus = '';
       this.strPage = 'reader';
       setTimeout(() =>
       {
@@ -548,7 +563,12 @@ struct Index
     }
     catch (oError)
     {
-      this.showFailure(oError, '本章暂时无法读取，可返回目录重试。');
+      this.showFailure(oError, bFromContents ? '暂时无法读取该章，可再次点选重试。' : '本章暂时无法读取，可返回目录重试。');
+      if (bFromContents)
+      {
+        this.m_strReaderContentsStatus = this.strStatus;
+        this.strStatus = strReaderStatus;
+      }
     }
     finally
     {
@@ -731,6 +751,11 @@ struct Index
     }
     else if (!this.bBusy)
     {
+      if (this.m_bReaderContents)
+      {
+        this.m_bReaderContents = false;
+        return;
+      }
       this.saveSpot();
       this.strStatus = '';
       if (this.strPage === 'reader')
@@ -762,9 +787,56 @@ struct Index
     return '1fr '.repeat(Math.max(2, Math.min(5, Math.floor(nContent / 170)))).trim();
   }
 
-  private matches(oVolume: NativeVolume, oChapter: NativeChapter): boolean
+  private showReaderContents(): void
   {
-    const strFilter = this.strFilter.trim().toLowerCase();
+    if (this.bBusy || this.bRestoring)
+    {
+      return;
+    }
+    clearTimeout(this.nSaveTimer);
+    this.saveSpot();
+    this.m_strReaderContentsFilter = '';
+    this.m_strReaderContentsStatus = '';
+    this.m_bReaderContents = true;
+  }
+
+  private selectChapter(oChapter: NativeChapter, bReader: boolean): void
+  {
+    const nIndex = this.vChapters.findIndex((oEntry: NativeChapter) => oEntry.id === oChapter.id);
+    if (bReader && nIndex === this.nChapter)
+    {
+      this.back();
+    }
+    else
+    {
+      this.openChapter(nIndex);
+    }
+  }
+
+  private contentsStartIndex(): number
+  {
+    const nChapterId = this.vChapters[this.nChapter]?.id;
+    let nRow = 0;
+    for (const oVolume of this.vVolumes)
+    {
+      const nChapter = oVolume.chapters.findIndex((oChapter: NativeChapter) => oChapter.id === nChapterId);
+      if (nChapter >= 0)
+      {
+        return nRow + 1 + nChapter;
+      }
+      nRow += oVolume.chapters.length > 0 ? 1 + oVolume.chapters.length : 0;
+    }
+    return 0;
+  }
+
+  private isCurrentChapter(oChapter: NativeChapter): boolean
+  {
+    return oChapter.id === this.vChapters[this.nChapter]?.id;
+  }
+
+  private matches(oVolume: NativeVolume, oChapter: NativeChapter, bReader: boolean): boolean
+  {
+    const strFilter = (bReader ? this.m_strReaderContentsFilter : this.strFilter).trim().toLowerCase();
     return strFilter.length === 0 || oVolume.title.toLowerCase().includes(strFilter) ||
       oChapter.title.toLowerCase().includes(strFilter);
   }
@@ -982,31 +1054,88 @@ struct Index
       }.width('100%');
       TextInput({ text: this.strFilter, placeholder: '筛选卷名或章名' }).width('100%')
         .onChange((strValue: string) => { this.strFilter = strValue; });
-      List({ space: 5 })
+      this.contentsList(false);
+    }.width('100%').height('100%');
+  }
+
+  @Builder
+  private contentsList(bReader: boolean)
+  {
+    if (this.vVolumes.some((oVolume: NativeVolume) =>
+      oVolume.chapters.some((oChapter: NativeChapter) => this.matches(oVolume, oChapter, bReader))))
+    {
+      List({ space: 5, initialIndex: bReader ? this.contentsStartIndex() : 0 })
       {
         ForEach(this.vVolumes, (oVolume: NativeVolume, nVolume: number) =>
         {
-          if (oVolume.chapters.some((oChapter: NativeChapter) => this.matches(oVolume, oChapter)))
+          if (oVolume.chapters.some((oChapter: NativeChapter) => this.matches(oVolume, oChapter, bReader)))
           {
             ListItem()
             {
               Text(oVolume.title).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.ink())
                 .width('100%').padding(9).backgroundColor(this.panel()).borderRadius(7);
             }
-            ForEach(oVolume.chapters.filter((oChapter: NativeChapter) => this.matches(oVolume, oChapter)),
-              (oChapter: NativeChapter) =>
+            ForEach(oVolume.chapters.filter(
+              (oChapter: NativeChapter) => this.matches(oVolume, oChapter, bReader)), (oChapter: NativeChapter) =>
               {
                 ListItem()
                 {
-                  Text(oChapter.title).fontSize(15).fontColor(this.ink()).width('100%').padding(11)
-                    .onClick(() => this.openChapter(
-                      this.vChapters.findIndex((oEntry: NativeChapter) => oEntry.id === oChapter.id)));
+                  Button({ type: ButtonType.Normal })
+                  {
+                    Row({ space: 8 })
+                    {
+                      Text(oChapter.title).fontSize(15).fontColor(this.ink()).layoutWeight(1)
+                        .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis });
+                      if (bReader && this.isCurrentChapter(oChapter))
+                      {
+                        Text('当前').fontSize(12).fontColor(this.accent());
+                      }
+                    }.width('100%').padding({ left: 11, right: 11, top: 9, bottom: 9 });
+                  }.width('100%').constraintSize({ minHeight: 48 }).borderRadius(8)
+                    .backgroundColor(bReader && this.isCurrentChapter(oChapter) ? this.panel() : this.bg())
+                    .border({ width: bReader && this.isCurrentChapter(oChapter) ? 1 : 0, color: this.accent() })
+                    .accessibilitySelected(bReader && this.isCurrentChapter(oChapter))
+                    .enabled(!this.bBusy).onClick(() => this.selectChapter(oChapter, bReader));
                 }
               }, (oChapter: NativeChapter) => nVolume.toString() + '/' + oChapter.id.toString());
           }
         }, (oVolume: NativeVolume, nVolume: number) => oVolume.id.toString() + '/' + nVolume.toString());
       }.width('100%').layoutWeight(1);
-    }.width('100%').height('100%');
+    }
+    else
+    {
+      Text('没有匹配的章节').fontSize(14).fontColor(this.muted()).width('100%').padding(11);
+      Blank();
+    }
+  }
+
+  @Builder
+  private readerContents()
+  {
+    Column({ space: 9 })
+    {
+      Row({ space: 8 })
+      {
+        Button('返回正文').height(this.desktop() ? 40 : 48).enabled(!this.bBusy).onClick(() => this.back());
+        Column({ space: 2 })
+        {
+          Text('目录').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.ink());
+          Text(this.oBook?.title ?? '').fontSize(14).fontColor(this.muted()).width('100%').maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+      }.width('100%');
+      Text('当前 · ' + (this.vChapters[this.nChapter]?.title ?? ''))
+        .fontSize(14).fontColor(this.accent()).width('100%').maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis });
+      TextInput({ text: this.m_strReaderContentsFilter, placeholder: '筛选卷名或章名' }).width('100%').enabled(!this.bBusy)
+        .onChange((strValue: string) => { this.m_strReaderContentsFilter = strValue; });
+      if (this.bBusy || this.m_strReaderContentsStatus.length > 0)
+      {
+        Text(this.bBusy ? '正在加载章节…' : this.m_strReaderContentsStatus)
+          .fontSize(13).fontColor(this.muted()).width('100%');
+      }
+      this.contentsList(true);
+    }.width('100%').height('100%').backgroundColor(this.bg());
   }
 
   @Builder
@@ -1016,9 +1145,10 @@ struct Index
     {
       Row({ space: 8 })
       {
-        Button('目录').onClick(() => this.back());
+        Button('返回').enabled(!this.bBusy).onClick(() => this.back());
         Text(this.oBook?.title ?? '').fontSize(15).fontColor(this.ink()).maxLines(1)
           .layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+        Button('目录').enabled(!this.bBusy).onClick(() => this.showReaderContents());
         Button('书签').onClick(() => this.bookmark());
       }.width('100%');
       Scroll(this.oScroll)
@@ -1051,7 +1181,7 @@ struct Index
       }.width('100%').layoutWeight(1).backgroundColor(this.panel()).borderRadius(11)
         .onDidScroll(() =>
         {
-          if (!this.bRestoring)
+          if (!this.bRestoring && !this.m_bReaderContents)
           {
             clearTimeout(this.nSaveTimer);
             this.nSaveTimer = setTimeout(() => this.saveSpot(), 330);
@@ -1066,7 +1196,8 @@ struct Index
         Button('下一章').enabled(this.nChapter + 1 < this.vChapters.length && !this.bBusy)
           .onClick(() => this.openChapter(this.nChapter + 1));
       }.width('100%');
-    }.width('100%').height('100%');
+    }.width('100%').height('100%')
+      .visibility(this.m_bReaderContents ? Visibility.Hidden : Visibility.Visible);
   }
 
   @Builder
@@ -1162,7 +1293,16 @@ struct Index
       {
         if (this.strPage === 'reader')
         {
-          this.reader();
+          Stack()
+          {
+            // Keep the reader's Scroller mounted so closing the directory does not
+            // request the chapter again or recreate its scroll position.
+            this.reader();
+            if (this.m_bReaderContents)
+            {
+              this.readerContents();
+            }
+          }.width('100%').height('100%');
         }
         else if (this.strPage === 'details')
         {
@@ -1180,7 +1320,8 @@ struct Index
       if (this.strStatus.length > 0 || this.strDownload.length > 0)
       {
         Text(this.strStatus.length > 0 ? this.strStatus : this.strDownload)
-          .fontSize(13).fontColor(this.muted()).width('100%').padding(5);
+          .fontSize(13).fontColor(this.muted()).width('100%').padding(5)
+          .visibility(this.m_bReaderContents ? Visibility.Hidden : Visibility.Visible);
       }
     }.height('100%').width('100%').padding(this.desktop() ? 19 : 9);
   }
