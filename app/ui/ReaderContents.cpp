@@ -71,6 +71,33 @@ namespace Wenku8::Reader
         };
     } // namespace
 
+    void ClientWindow::applyReaderContentsTheme(QTreeWidget* pTree)
+    {
+        const auto oColors = colors(m_eTheme);
+        for (int nVolume = 0; nVolume < pTree->topLevelItemCount(); ++nVolume)
+        {
+            auto* pVolume = pTree->topLevelItem(nVolume);
+            pVolume->setBackground(0, oColors.m_oSection);
+            pVolume->setForeground(0, pVolume->data(0, Qt::UserRole + 1).toBool()
+                                          ? oColors.m_oSelectionText : oColors.m_oText);
+            for (int nChapter = 0; nChapter < pVolume->childCount(); ++nChapter)
+            {
+                auto* pChapter = pVolume->child(nChapter);
+                if (!pChapter->data(0, Qt::UserRole + 1).toBool())
+                {
+                    continue;
+                }
+                pChapter->setBackground(0, oColors.m_oSelection);
+                pChapter->setForeground(0, oColors.m_oSelectionText);
+                if (pChapter->data(0, Qt::AccessibleDescriptionRole).isValid())
+                {
+                    pChapter->setIcon(0, makeIcon(Icon::Book, oColors.m_oSelectionText,
+                                                  oColors.m_oDisabled, oColors.m_oSelectionText));
+                }
+            }
+        }
+    }
+
     void ClientWindow::showReaderContents()
     {
         if (!canReadBook() || m_bLoadingBusy || m_pPages->currentIndex() != 3 || m_vFlat.isEmpty())
@@ -86,7 +113,6 @@ namespace Wenku8::Reader
         {
             return;
         }
-        const Colors oStColors = colors(m_eTheme);
         auto* pPage = new QWidget;
         pPage->setObjectName("readerContentsPage");
         pPage->setProperty("readerContents", true);
@@ -249,7 +275,6 @@ namespace Wenku8::Reader
             QFont oStVolumeFont = pTree->font();
             oStVolumeFont.setBold(true);
             pVolume->setFont(0, oStVolumeFont);
-            pVolume->setBackground(0, oStColors.m_oSection);
             for (int nChild = 0; nChild < pSourceVolume->childCount(); ++nChild)
             {
                 const auto* pSourceChapter = pSourceVolume->child(nChild);
@@ -267,8 +292,6 @@ namespace Wenku8::Reader
                 {
                     pCurrentItem = pChapter;
                     pChapter->setData(0, Qt::UserRole + 1, true);
-                    pChapter->setBackground(0, oStColors.m_oSelection);
-                    pChapter->setForeground(0, oStColors.m_oSelectionText);
                     QFont oStChapterFont = pTree->font();
                     oStChapterFont.setBold(true);
                     pChapter->setFont(0, oStChapterFont);
@@ -276,9 +299,6 @@ namespace Wenku8::Reader
                     if (bMobile)
                     {
                         pChapter->setData(0, Qt::AccessibleDescriptionRole, "当前阅读章节");
-                        pChapter->setIcon(0, makeIcon(Icon::Book, oStColors.m_oSelectionText,
-                                                      oStColors.m_oDisabled,
-                                                      oStColors.m_oSelectionText));
                     }
                 }
             }
@@ -287,8 +307,7 @@ namespace Wenku8::Reader
         auto* pCurrentVolume = pCurrentItem ? pCurrentItem->parent() : nullptr;
         if (bMobile && pCurrentVolume)
         {
-            pCurrentVolume->setForeground(0, oStColors.m_oSelectionText);
-            pCurrentVolume->setBackground(0, oStColors.m_oSelection);
+            pCurrentVolume->setData(0, Qt::UserRole + 1, true);
             pCurrentVolume->setData(0, Qt::AccessibleDescriptionRole, "当前阅读卷");
             const auto strVolume = pCurrentVolume->text(0);
             pCurrent->setAccessibleDescription(strVolume);
@@ -298,6 +317,7 @@ namespace Wenku8::Reader
                 pThisVolume->setAccessibleDescription(strVolume);
             }
         }
+        applyReaderContentsTheme(pTree);
         if (pThisVolume && !pCurrentVolume)
         {
             pAll->hide();

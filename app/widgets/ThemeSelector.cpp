@@ -247,10 +247,10 @@ namespace Wenku8::Reader
         QPainter oP(this);
         oP.setRenderHint(QPainter::Antialiasing);
         bool bActive = underMouse() || (m_pPopup && m_pPopup->isVisible());
-        oP.setBrush(bActive ? oC.m_oHover : oC.m_oPanel);
+        oP.setBrush(bActive ? oC.m_oHover : oC.m_oControl);
         oP.setPen(QPen(hasFocus() ? oC.m_oSelectionText
                        : bActive  ? oC.m_oMuted
-                                  : oC.m_oBorder,
+                                  : oC.m_oControlBorder,
                        hasFocus() ? 1.5 : 1));
         oP.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 10, 10);
         itemIcon(currentIndex()).paint(&oP, QRect(13, (height() - 18) / 2, 18, 18));

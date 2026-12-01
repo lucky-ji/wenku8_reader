@@ -66,16 +66,17 @@ namespace Wenku8::Reader
         oP.setRenderHint(QPainter::Antialiasing);
         oP.setFont(optionFont());
         const QRectF oSurface = QRectF(rect()).adjusted(.5, .5, -.5, -.5);
-        QColor oFill = oC.m_oPanel;
+        QColor oFill = oC.m_oControl;
         if (isChecked() || checkState() == Qt::PartiallyChecked)
-            oFill = oC.m_oHover;
+            oFill = oC.m_oSelection;
         if (bHover)
             oFill = oC.m_oHover;
         if (bPressed)
             oFill = oC.m_oSelection;
         if (!bEnabled)
             oFill = oC.m_oSection;
-        oP.setPen(QPen(hasFocus() && bEnabled ? oC.m_oAccent : oC.m_oBorder,
+        oP.setPen(QPen(hasFocus() && bEnabled ? oC.m_oAccent
+                                            : bEnabled ? oC.m_oControlBorder : oC.m_oBorder,
                        hasFocus() && bEnabled ? 1.5 : 1));
         oP.setBrush(oFill);
         oP.drawRoundedRect(oSurface, m_bTouchUi ? 10 : 8, m_bTouchUi ? 10 : 8);

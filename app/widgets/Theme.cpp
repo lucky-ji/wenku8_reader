@@ -31,13 +31,20 @@ namespace Wenku8::Reader
     Colors colors(Theme eTheme)
     {
         if (eTheme == Theme::Dark)
-            return {"#202630", "#171c24", "#29313d", "#eef2f8", "#b1bccd", "#465266", "#34475f",
-                    "#94c7ae", "#12281e", "#232a32", "#2a4d70", "#e0efff", "#778296", "#252c36"};
+        {
+            return {"#101723", "#203048", "#1e293a", "#eaf1fa", "#b1c2d8", "#576d89", "#354d6d",
+                    "#7edcc0", "#09291f", "#232a32", "#365c86", "#f0f7ff", "#8796ad",
+                    "#2f4057", "#2a3a50", "#7893b0"};
+        }
         if (eTheme == Theme::EyeCare)
-            return {"#f3eddd", "#e7dfcb", "#fbf6e8", "#344035", "#68735e", "#cec4a8", "#e5ebd7",
-                    "#496744", "#ffffff", "#f6efda", "#d9e4bd", "#30472b", "#969780", "#ece4d1"};
-        return {"#f8fafc", "#edf1f6", "#ffffff", "#233044", "#626d7c", "#ced7e3", "#e7eff9",
-                "#315b46", "#ffffff", "#ffffff", "#dceaff", "#174d90", "#929dad", "#edf0f5"};
+        {
+            return {"#e9e0cc", "#d9cba8", "#fbf6e8", "#333d30", "#505944", "#a79b7e", "#e3e9d2",
+                    "#426544", "#ffffff", "#f6efda", "#d0dfb8", "#2d4a29", "#77765e",
+                    "#e5dac0", "#ece2cb", "#7b6b4f"};
+        }
+        return {"#e8eef5", "#d7e3f0", "#ffffff", "#18293e", "#4c5e74", "#adbed2", "#d5ebe9",
+                "#126557", "#ffffff", "#ffffff", "#c9dff8", "#123f73", "#748499",
+                "#dce6f1", "#e2ecf6", "#687e9b"};
     }
     QString scrollBarStyle(Theme eTheme)
     {
@@ -78,9 +85,9 @@ namespace Wenku8::Reader
         oP.setColor(QPalette::Window, oC.m_oBackground);
         oP.setColor(QPalette::WindowText, oC.m_oText);
         oP.setColor(QPalette::Base, oC.m_oPanel);
-        oP.setColor(QPalette::AlternateBase, oC.m_oHover);
+        oP.setColor(QPalette::AlternateBase, oC.m_oSection);
         oP.setColor(QPalette::Text, oC.m_oText);
-        oP.setColor(QPalette::Button, oC.m_oPanel);
+        oP.setColor(QPalette::Button, oC.m_oControl);
         oP.setColor(QPalette::ButtonText, oC.m_oText);
         oP.setColor(QPalette::Highlight, oC.m_oSelection);
         oP.setColor(QPalette::HighlightedText, oC.m_oSelectionText);
@@ -102,7 +109,8 @@ namespace Wenku8::Reader
         QMainWindow, QDialog, QWidget#shell { background:%2; }
         QFrame#sidebar { background:%3; border-right:1px solid %4; }
         QFrame#surface, QFrame#guestLibraryGate { background:%5; border:1px solid %4; border-radius:16px; }
-        QDockWidget { color:%1; }
+        QWidget#readerTop, QWidget#readerFooter { background:%3; border:1px solid %4; border-radius:10px; }
+        QDockWidget { color:%1; background:%5; }
         QDockWidget::title { background:%3; padding:9px; border-bottom:1px solid %4; }
         QMainWindow::separator { background:%4; width:5px; height:5px; }
         QMainWindow::separator:hover { background:%8; }
@@ -116,7 +124,7 @@ namespace Wenku8::Reader
         QWidget#downloadTaskRow { background:%5; border:1px solid %4; border-radius:12px; }
         QLabel#taskTitle { font-weight:600; }
         QLabel#taskMeta { color:%6; font-size:12px; }
-        QMenuBar { background:%2; color:%1; padding:3px 8px; border-bottom:1px solid %4; }
+        QMenuBar { background:%3; color:%1; padding:3px 8px; border-bottom:1px solid %4; }
         QMenuBar::item { background:transparent; padding:5px 12px; border-radius:6px; }
         QMenuBar::item:selected { background:%7; color:%1; }
         QMenu { background:%5; color:%1; border:1px solid %4; border-radius:10px; padding:6px; }
@@ -129,25 +137,26 @@ namespace Wenku8::Reader
         QLabel#subtitle, QLabel#muted, QLabel#status, QLabel#listCount { color:%6; }
         QLabel#intro { font-size:14px; }
         QLabel#coverImage { background:%13; border:1px solid %4; border-radius:10px; color:%6; }
-        QPushButton { background:%5; border:1px solid %4; border-radius:9px; padding:9px 14px; }
+        QPushButton { background:%14; border:1px solid %15; border-radius:9px; padding:9px 14px; }
         QPushButton:hover { background:%7; }
         QPushButton:pressed { border-color:%8; }
-        QPushButton:disabled { color:%6; }
+        QPushButton:disabled { background:%13; border-color:%4; color:%12; }
         QPushButton#primary, QPushButton#openMyPage { background:%8; color:%9; border:0; font-weight:600; }
         QPushButton#nav, QPushButton#desktopMyPage { text-align:left; background:transparent; border:0; padding:12px 14px; border-radius:9px; }
         QPushButton#nav:hover, QPushButton#nav:checked, QPushButton#desktopMyPage:hover,
         QPushButton#desktopMyPage:checked { background:%7; }
         QPushButton#nav:checked, QPushButton#desktopMyPage:checked { font-weight:600; }
         QPushButton#quiet { background:transparent; border:0; color:%6; }
-        QLineEdit, QComboBox { color:%1; background:%5; border:1px solid %4; border-radius:9px; padding:10px 12px; selection-background-color:%8; }
+        QLineEdit, QComboBox { color:%1; background:%14; border:1px solid %15; border-radius:9px; padding:10px 12px; selection-background-color:%10; selection-color:%11; }
         QLineEdit:focus, QComboBox:focus { border-color:%8; }
         QComboBox:hover { border-color:%11; background:%7; }
         QComboBox::drop-down { border:0; width:24px; }
         QComboBox QAbstractItemView { background:%5; color:%1; selection-background-color:%10; selection-color:%11; border:1px solid %4; padding:6px; }
         QListWidget#cards { background:transparent; border:0; outline:0; }
         QTreeWidget { background:transparent; border:0; outline:0; }
-        QTreeWidget::item { padding:10px 6px; border-radius:6px; }
-        QTreeWidget::item:selected { background:%10; color:%11; }
+        QTreeWidget#readerContentsTree { background:%5; border:1px solid %4; border-radius:10px; }
+        QTreeWidget#chapterTree::item { padding:10px 6px; border-radius:6px; }
+        QTreeWidget#chapterTree::item:selected { background:%10; color:%11; }
         QListWidget:not(#cards) { background:%5; border:1px solid %4; border-radius:10px; padding:6px; }
         QListWidget:not(#cards)::item { padding:10px; border-bottom:1px solid %4; border-radius:6px; }
         QListWidget:not(#cards)::item:hover { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 %7,stop:1 %5); }
@@ -166,7 +175,7 @@ namespace Wenku8::Reader
                      oC.m_oBorder.name(), oC.m_oPanel.name(), oC.m_oMuted.name(),
                      oC.m_oHover.name(), oC.m_oAccent.name(), oC.m_oAccentText.name())
                 .arg(oC.m_oSelection.name(), oC.m_oSelectionText.name(), oC.m_oDisabled.name(),
-                     oC.m_oSection.name());
+                     oC.m_oSection.name(), oC.m_oControl.name(), oC.m_oControlBorder.name());
         const auto oCheckFill = eTheme == Theme::Dark ? oC.m_oAccent.darker(230) : oC.m_oAccent;
         const QString strCheckStyle = QString(
                         "QCheckBox::indicator { background:%1; border:1px solid %2; "
@@ -175,23 +184,21 @@ namespace Wenku8::Reader
                         "border-color:%3; image:url(:/wenku8/icons/check.svg); } "
                         "QCheckBox::indicator:disabled { background:%4; border-color:%2; } "
                         "QCheckBox::indicator:checked:disabled { background:%5; border-color:%5; }")
-                        .arg(oC.m_oPanel.name(), oC.m_oBorder.name(), oCheckFill.name(),
+                        .arg(oC.m_oPanel.name(), oC.m_oControlBorder.name(), oCheckFill.name(),
                              oC.m_oSection.name(), oC.m_oDisabled.darker(120).name());
         strSheet += strCheckStyle;
         if (pWidget->property("touchUi").toBool())
         {
-            const auto oBar = eTheme == Theme::Dark      ? QColor("#131c28")
-                              : eTheme == Theme::EyeCare ? QColor("#e3d9bf")
-                                                         : QColor("#e7eef8");
             strSheet +=
                 QString(
-                    "QWidget#mobileNavigation { background:%1; border:1px solid %2; border-top:1px "
-                    "solid %2; border-radius:16px; } QWidget#readerFooter { background:%5; "
-                    "border-top:1px solid %2; border-radius:0; } QWidget#readerTop { background:%5; "
-                    "border-bottom:1px solid %2; } QLabel#status { background:%3; "
+                    "QWidget#mobileNavigation { background:%1; border:1px solid %2; "
+                    "border-radius:16px; } QWidget#readerFooter { background:%1; "
+                    "border:0; border-top:1px solid %2; border-radius:0; } "
+                    "QWidget#readerTop { background:%1; border:0; border-bottom:1px solid %2; "
+                    "border-radius:0; } QLabel#status { background:%3; "
                     "color:%4; border-radius:8px; padding:6px 8px; font-size:11px; }")
-                    .arg(oBar.name(), oC.m_oBorder.name(), oC.m_oSection.name(),
-                         oC.m_oMuted.name(), oC.m_oPanel.name());
+                    .arg(oC.m_oSidebar.name(), oC.m_oBorder.name(), oC.m_oSection.name(),
+                         oC.m_oMuted.name());
             strSheet += "QCheckBox::indicator { width:20px; height:20px; }";
             // Dynamic task actions inherit this role before the next theme application.
             strSheet += QString(
@@ -202,7 +209,7 @@ namespace Wenku8::Reader
                             "border:0; } QPushButton[textAction=\"true\"]:pressed { "
                             "background:%2; } QPushButton[textAction=\"true\"]:disabled { "
                             "background:transparent; color:%3; }")
-                            .arg(oC.m_oText.name(), oC.m_oSelection.name(), oC.m_oDisabled.name());
+                            .arg(oC.m_oSelectionText.name(), oC.m_oSelection.name(), oC.m_oDisabled.name());
             strSheet += QString(
                             "QPushButton[controlAction=\"true\"] { background:%1; color:%2; "
                             "border:1px solid %3; border-radius:12px; padding:11px 13px; "
@@ -219,8 +226,13 @@ namespace Wenku8::Reader
                             "border:0; padding:14px 16px; } "
                             "QPushButton[groupRow=\"true\"]:pressed { background:%4; } "
                             "QPushButton[groupRow=\"true\"]:disabled { color:%5; }")
-                            .arg(oC.m_oSection.name(), oC.m_oText.name(), oC.m_oBorder.name(),
+                            .arg(oC.m_oControl.name(), oC.m_oText.name(), oC.m_oControlBorder.name(),
                                  oC.m_oSelection.name(), oC.m_oDisabled.name());
+        }
+        else
+        {
+            strSheet += QString("QTreeWidget#readerContentsTree::item:hover:!selected { background:%1; }")
+                            .arg(oC.m_oHover.name());
         }
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
         strSheet += "QPushButton, QToolButton { outline:0; }";
@@ -280,22 +292,19 @@ namespace Wenku8::Reader
         // Give the fixed chrome an explicit surface and text color in each theme.
         if (pWidget->property("touchUi").toBool())
         {
-            const auto oBar = eTheme == Theme::Dark      ? QColor("#131c28")
-                              : eTheme == Theme::EyeCare ? QColor("#e3d9bf")
-                                                         : QColor("#e7eef8");
             if (auto pNavigation = pWidget->findChild<QWidget*>("mobileNavigation"))
                 setWidgetStyle(pNavigation,
                     QString("QWidget#mobileNavigation { background:%1; border:1px solid %2; "
-                            "border-top:1px solid %2; border-radius:16px; }")
-                        .arg(oBar.name(), oC.m_oBorder.name()));
+                            "border-radius:16px; }")
+                        .arg(oC.m_oSidebar.name(), oC.m_oBorder.name()));
             if (auto pFooter = pWidget->findChild<QWidget*>("readerFooter"))
                 setWidgetStyle(pFooter, QString("QWidget#readerFooter { background:%1; "
-                                               "border-top:1px solid %2; border-radius:0; }")
-                                           .arg(oC.m_oPanel.name(), oC.m_oBorder.name()));
+                                               "border:0; border-top:1px solid %2; border-radius:0; }")
+                                           .arg(oC.m_oSidebar.name(), oC.m_oBorder.name()));
             if (auto pReaderTop = pWidget->findChild<QWidget*>("readerTop"))
                 setWidgetStyle(pReaderTop, QString("QWidget#readerTop { background:%1; "
-                                                  "border-bottom:1px solid %2; }")
-                                              .arg(oC.m_oPanel.name(), oC.m_oBorder.name()));
+                                                  "border:0; border-bottom:1px solid %2; border-radius:0; }")
+                                              .arg(oC.m_oSidebar.name(), oC.m_oBorder.name()));
             if (auto pStatus = pWidget->findChild<QLabel*>("status"))
                 setWidgetStyle(pStatus,
                     QString("QLabel { color:%1; background:%2; border-radius:8px; padding:6px 8px; "
@@ -421,18 +430,18 @@ namespace Wenku8::Reader
             setWidgetStyle(pInput,
                 QString(
                     "QLineEdit { color:%1; background:%2; border:1px solid %3; border-radius:9px; "
-                    "padding:10px 12px; selection-background-color:%4; } QLineEdit:hover { "
+                    "padding:10px 12px; selection-background-color:%5; selection-color:%6; } QLineEdit:hover { "
                     "border-color:%4; } QLineEdit:focus { border:2px solid %4; padding:9px 11px; }")
-                    .arg(oC.m_oText.name(), oC.m_oPanel.name(), oC.m_oBorder.name(),
-                         oC.m_oAccent.name()));
+                    .arg(oC.m_oText.name(), oC.m_oControl.name(), oC.m_oControlBorder.name(),
+                         oC.m_oAccent.name(), oC.m_oSelection.name(), oC.m_oSelectionText.name()));
         }
         for (auto pButton : pWidget->findChildren<QPushButton*>())
         {
             const auto strRole = pButton->objectName();
             if (strRole == "loadingCancel")
                 continue;
-            QString strBackground = oC.m_oPanel.name(), strForeground = oC.m_oText.name(),
-                    strBorder = "1px solid " + oC.m_oBorder.name();
+            QString strBackground = oC.m_oControl.name(), strForeground = oC.m_oText.name(),
+                    strBorder = "1px solid " + oC.m_oControlBorder.name();
             if (strRole == "nav" || strRole == "quiet")
             {
                 strBackground = "transparent";
@@ -500,8 +509,10 @@ namespace Wenku8::Reader
                            bGroupRow = pButton->property("groupRow").toBool() && !bPrimary,
                            bTextAction = pButton->property("textAction").toBool() && !bPrimary &&
                                          !bControlAction;
-                const auto oFill = bPrimary ? oC.m_oAccent : oC.m_oSection;
-                const auto oInk = bPrimary ? oC.m_oAccentText : oC.m_oText;
+                const auto oFill = bPrimary ? oC.m_oAccent : oC.m_oControl;
+                const auto oInk = bPrimary ? oC.m_oAccentText
+                                           : bTextAction ? oC.m_oSelectionText : oC.m_oText;
+                strForeground = oInk.name();
                 const QString strFill = bTextAction || bGroupRow ? QStringLiteral("transparent")
                                                                 : oFill.name();
                 // Touch hover often persists after release. Keep only a momentary pressed
@@ -527,17 +538,18 @@ namespace Wenku8::Reader
                                 "border:1px solid %1; padding:11px 13px; } "
                                 "QPushButton:pressed { background:%2; border-color:%3; } "
                                 "QPushButton:disabled { border:1px solid %1; }")
-                            .arg(oC.m_oBorder.name(), oC.m_oSelection.name(),
+                            .arg(oC.m_oControlBorder.name(), oC.m_oSelection.name(),
                                  oC.m_oSelectionText.name());
                 if (bThemeChoice)
                     strStyle +=
                         QString(
                             "QPushButton { text-align:left; padding:14px; border:2px solid "
-                            "transparent; } QPushButton:checked, QPushButton:checked:hover { "
+                            "%3; } QPushButton:checked, QPushButton:checked:hover { "
                             "background:%1; color:%2; border:2px solid %2; } "
-                            "QPushButton:focus { padding:14px; border:2px solid transparent; } "
+                            "QPushButton:focus { padding:14px; border:2px solid %3; } "
                             "QPushButton:checked:focus { border:2px solid %2; }")
-                            .arg(oC.m_oSelection.name(), oC.m_oSelectionText.name());
+                            .arg(oC.m_oSelection.name(), oC.m_oSelectionText.name(),
+                                 oC.m_oControlBorder.name());
                 if (pButton->property("toolbarAction").toBool())
                 {
                     strStyle += "QPushButton, QPushButton:focus { padding:12px 4px; }";
@@ -572,8 +584,8 @@ namespace Wenku8::Reader
                     "QPushButton:hover { background:%4; } QPushButton:pressed { background:%5; } "
                     "QPushButton:checked, QPushButton:checked:hover { background:%5; color:%6; "
                     "border-color:%6; font-weight:600; } QPushButton:disabled { color:%7; }")
-                        .arg(oC.m_oSection.name(), oC.m_oText.name(), oC.m_oBorder.name(),
-                             (pWidget->property("touchUi").toBool() ? oC.m_oSection : oC.m_oHover).name(),
+                        .arg(oC.m_oControl.name(), oC.m_oText.name(), oC.m_oControlBorder.name(),
+                             (pWidget->property("touchUi").toBool() ? oC.m_oControl : oC.m_oHover).name(),
                              oC.m_oSelection.name(), oC.m_oSelectionText.name(), oC.m_oDisabled.name());
             }
             if (pButton->property("settingsCompactAction").toBool())

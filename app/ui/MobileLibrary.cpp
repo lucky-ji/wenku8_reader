@@ -250,12 +250,9 @@ namespace Wenku8::Reader
         const auto oColors = colors(m_eTheme);
         m_pMobileTitle->setStyleSheet(QString("QLabel {font-size:21px; font-weight:600; color:%1}")
                                          .arg(oColors.m_oText.name()));
-        m_pMobileNavigation->setStyleSheet(
-            QString("QWidget#mobileNavigation {background:%1; border:1px solid %2; border-radius:16px}")
-                .arg(oColors.m_oPanel.name(), oColors.m_oBorder.name()));
         m_pMobileShelfView->setStyleSheet(
             QString("QWidget#mobileShelfView {background:%1; border-radius:13px}")
-                .arg(oColors.m_oSection.name()));
+                .arg(oColors.m_oSidebar.name()));
         for (auto* pChoice : {m_pMobileGrid, m_pMobileList})
         {
             pChoice->setStyleSheet(QString("QPushButton {background:transparent; border:0; "
@@ -266,10 +263,12 @@ namespace Wenku8::Reader
         }
         m_pSearch->setStyleSheet(
             QString("QLineEdit {font-size:13px; background:%1; color:%2; "
-                    "border:1px solid %3; border-radius:16px; padding:0 10px} "
+                    "border:1px solid %3; border-radius:16px; padding:0 10px; "
+                    "selection-background-color:%5; selection-color:%6} "
                     "QLineEdit:focus {border-color:%4}")
-                .arg(oColors.m_oSection.name(), oColors.m_oText.name(),
-                     oColors.m_oBorder.name(), oColors.m_oAccent.name()));
+                .arg(oColors.m_oControl.name(), oColors.m_oText.name(),
+                     oColors.m_oControlBorder.name(), oColors.m_oAccent.name(),
+                     oColors.m_oSelection.name(), oColors.m_oSelectionText.name()));
         m_pMobileContinue->setTheme(m_eTheme);
     }
 

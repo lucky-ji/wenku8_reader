@@ -167,7 +167,7 @@ namespace Wenku8::Reader
             pHero,
             QString(
                 "QWidget#bookDetailHero {background:%1; border:1px solid %2; border-radius:14px}")
-                .arg(oColors.m_oBackground.name(), oColors.m_oBorder.name()));
+                .arg(oColors.m_oSection.name(), oColors.m_oBorder.name()));
         fnSetStyle(m_pDetailTitle, QString("font-size:%1px;font-weight:600;color:%2;")
                                        .arg(bMobile ? 18 : 23)
                                        .arg(oColors.m_oText.name()));

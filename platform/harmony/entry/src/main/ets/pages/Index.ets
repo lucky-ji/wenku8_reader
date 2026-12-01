@@ -14,6 +14,75 @@ const vTitles: string[] = ['我的书架', '最近更新', '下载缓存', '我�
 const vTabs: string[] = ['书架', '最近更新', '下载缓存', '我的'];
 const vThemes: string[] = ['明亮', '暗色', '护眼'];
 
+interface ThemePalette
+{
+  strPage: string;
+  strChrome: string;
+  strPanel: string;
+  strSection: string;
+  strOutline: string;
+  strControl: string;
+  strControlEdge: string;
+  strText: string;
+  strMuted: string;
+  strAccent: string;
+  strAccentText: string;
+  strSelected: string;
+  strSelectedText: string;
+  strPaper: string;
+}
+
+const vPalettes: ThemePalette[] = [
+  {
+    strPage: '#E8EEF5', strChrome: '#D7E3F0', strPanel: '#FFFFFF', strSection: '#DCE6F1',
+    strOutline: '#ADBED2', strControl: '#E2ECF6', strControlEdge: '#687E9B',
+    strText: '#233044', strMuted: '#46566C', strAccent: '#126557', strAccentText: '#FFFFFF',
+    strSelected: '#C9DFF8', strSelectedText: '#174578', strPaper: '#FFFFFF'
+  },
+  {
+    strPage: '#101723', strChrome: '#203048', strPanel: '#1E293A', strSection: '#2F4057',
+    strOutline: '#576D89', strControl: '#2A3A50', strControlEdge: '#6C86A3',
+    strText: '#EEF2F8', strMuted: '#B8C6D9', strAccent: '#7EDCC0', strAccentText: '#102820',
+    strSelected: '#365C86', strSelectedText: '#EFF7FF', strPaper: '#29313D'
+  },
+  {
+    strPage: '#E9E0CC', strChrome: '#D9CBA8', strPanel: '#FBF6E8', strSection: '#E5DAC0',
+    strOutline: '#A79B7E', strControl: '#ECE2CB', strControlEdge: '#7B6D50',
+    strText: '#344035', strMuted: '#4C553F', strAccent: '#426544', strAccentText: '#FFFFFF',
+    strSelected: '#D0DFB8', strSelectedText: '#30472B', strPaper: '#FBF6E8'
+  }
+];
+
+@Extend(Button)
+function actionTone(oPalette: ThemePalette, bPrimary: boolean)
+{
+  .backgroundColor(bPrimary ? oPalette.strAccent : oPalette.strControl)
+  .fontColor(bPrimary ? oPalette.strAccentText : oPalette.strText)
+  .border({ width: 1, color: bPrimary ? oPalette.strAccent : oPalette.strControlEdge })
+  .borderRadius(9)
+}
+
+@Extend(Button)
+function choiceTone(oPalette: ThemePalette, bSelected: boolean, bNav: boolean)
+{
+  .backgroundColor(bSelected ? oPalette.strSelected : bNav ? Color.Transparent : oPalette.strControl)
+  .fontColor(bSelected ? oPalette.strSelectedText : oPalette.strText)
+  .fontWeight(bSelected ? FontWeight.Bold : FontWeight.Normal)
+  .border({ width: 1, color: bSelected || !bNav ? oPalette.strControlEdge : Color.Transparent })
+  .borderRadius(9)
+  .accessibilitySelected(bSelected)
+}
+
+@Extend(TextInput)
+function fieldTone(oPalette: ThemePalette)
+{
+  .backgroundColor(oPalette.strPanel)
+  .fontColor(oPalette.strText)
+  .placeholderColor(oPalette.strMuted)
+  .border({ width: 1, color: oPalette.strControlEdge })
+  .borderRadius(9)
+}
+
 interface ReadingSpot
 {
   nId: number;
@@ -208,29 +277,24 @@ struct Index
       (this.nWidth === 0 || this.nWidth >= 720);
   }
 
-  private bg(): string
+  private palette(): ThemePalette
   {
-    return this.nTheme === 1 ? '#202630' : this.nTheme === 2 ? '#F3EDDD' : '#EFF3F8';
-  }
-
-  private panel(): string
-  {
-    return this.nTheme === 1 ? '#29313D' : this.nTheme === 2 ? '#FBF6E8' : '#FFFFFF';
+    return vPalettes[this.nTheme] ?? vPalettes[0];
   }
 
   private ink(): string
   {
-    return this.nTheme === 1 ? '#EEF2F8' : this.nTheme === 2 ? '#344035' : '#233044';
+    return this.palette().strText;
   }
 
   private muted(): string
   {
-    return this.nTheme === 1 ? '#B1BCCD' : '#586475';
+    return this.palette().strMuted;
   }
 
   private accent(): string
   {
-    return this.nTheme === 1 ? '#A9D5BD' : '#315B46';
+    return this.palette().strAccent;
   }
 
   private online(): boolean
@@ -852,13 +916,13 @@ struct Index
           .width('100%').padding({ left: 8, bottom: 17 });
         ForEach(vTitles, (strLabel: string, nTab: number) =>
         {
-          Button(strLabel, { type: ButtonType.Normal }).width('100%').height(45).borderRadius(9)
-            .fontColor(this.nSection === nTab ? '#FFFFFF' : this.ink())
-            .backgroundColor(this.nSection === nTab ? '#315B46' : this.panel())
+          Button(strLabel, { type: ButtonType.Normal }).width('100%').height(45)
+            .choiceTone(this.palette(), this.nSection === nTab, true)
             .onClick(() => this.selectTab(nTab));
         }, (strLabel: string) => strLabel);
         Blank();
-      }.width(218).height('100%').padding(16).backgroundColor(this.panel());
+      }.width(218).height('100%').padding(16).backgroundColor(this.palette().strChrome)
+        .border({ width: { right: 1 }, color: this.palette().strOutline });
     }
     else
     {
@@ -866,12 +930,12 @@ struct Index
       {
         ForEach(vTabs, (strLabel: string, nTab: number) =>
         {
-          Button(strLabel, { type: ButtonType.Normal }).height(48).layoutWeight(1).borderRadius(9)
-            .fontSize(13).fontColor(this.nSection === nTab ? this.accent() : this.muted())
-            .backgroundColor(this.nSection === nTab ? this.bg() : this.panel())
+          Button(strLabel, { type: ButtonType.Normal }).height(48).layoutWeight(1).fontSize(13)
+            .choiceTone(this.palette(), this.nSection === nTab, true)
             .onClick(() => this.selectTab(nTab));
         }, (strLabel: string) => strLabel);
-      }.width('100%').padding(6).backgroundColor(this.panel());
+      }.width('100%').padding(6).backgroundColor(this.palette().strChrome)
+        .border({ width: { top: 1 }, color: this.palette().strOutline });
     }
   }
 
@@ -885,7 +949,7 @@ struct Index
     }
     if (oNovel.status.length > 0)
     {
-      Text(oNovel.status).fontSize(12).fontColor(this.accent()).backgroundColor(this.bg())
+      Text(oNovel.status).fontSize(12).fontColor(this.accent()).backgroundColor(this.palette().strSection)
         .padding({ left: 7, right: 7, top: 3, bottom: 3 }).borderRadius(6);
     }
   }
@@ -901,7 +965,7 @@ struct Index
         Image(this.coverUrl(oNovel.id)).width('100%').height('100%').objectFit(ImageFit.Cover);
       }
     }.width(bGrid ? '100%' : 62).height(bGrid ? 143 : 83)
-      .backgroundColor(this.bg()).clip(true).borderRadius(8);
+      .backgroundColor(this.palette().strSection).clip(true).borderRadius(8);
   }
 
   @Builder
@@ -917,7 +981,8 @@ struct Index
         this.metadata(oNovel);
         Blank();
       }.alignItems(HorizontalAlign.Start).width('100%').height(240).padding(9).borderRadius(12)
-        .backgroundColor(this.panel()).onClick(() => this.openBook(oNovel.id));
+        .backgroundColor(this.palette().strPanel).border({ width: 1, color: this.palette().strOutline })
+        .hoverEffect(HoverEffect.Highlight).onClick(() => this.openBook(oNovel.id));
     }
     else
     {
@@ -930,7 +995,8 @@ struct Index
             .textOverflow({ overflow: TextOverflow.Ellipsis });
           this.metadata(oNovel);
         }.alignItems(HorizontalAlign.Start).layoutWeight(1);
-      }.width('100%').padding(9).borderRadius(11).backgroundColor(this.panel())
+      }.width('100%').padding(9).borderRadius(11).backgroundColor(this.palette().strPanel)
+        .border({ width: 1, color: this.palette().strOutline }).hoverEffect(HoverEffect.Highlight)
         .onClick(() => this.openBook(oNovel.id));
     }
   }
@@ -949,10 +1015,11 @@ struct Index
           Text(this.nSection === 0 ? '登录后查看书架' : '登录后查看最近更新')
             .fontSize(19).fontWeight(FontWeight.Medium).fontColor(this.ink());
           Text('已下载的小说可以离线续读。').fontSize(14).fontColor(this.muted());
-          Button('前往我的').onClick(() => this.selectTab(3));
-          Button('打开下载缓存').onClick(() => this.selectTab(2));
+          Button('前往我的').actionTone(this.palette(), true).onClick(() => this.selectTab(3));
+          Button('打开下载缓存').actionTone(this.palette(), false).onClick(() => this.selectTab(2));
         }.alignItems(HorizontalAlign.Start).width('100%').padding(18)
-          .borderRadius(14).backgroundColor(this.panel());
+          .borderRadius(14).backgroundColor(this.palette().strPanel)
+          .border({ width: 1, color: this.palette().strOutline });
         Blank();
       }
       else
@@ -961,10 +1028,10 @@ struct Index
         {
           Row({ space: 7 })
           {
-            TextInput({ text: this.strQuery, placeholder: '搜索书名' }).layoutWeight(1)
+            TextInput({ text: this.strQuery, placeholder: '搜索书名' }).layoutWeight(1).fieldTone(this.palette())
               .onChange((strValue: string) => { this.strQuery = strValue; })
               .onSubmit(() => this.search());
-            Button('搜索').enabled(!this.bBusy).onClick(() => this.search());
+            Button('搜索').actionTone(this.palette(), true).enabled(!this.bBusy).onClick(() => this.search());
           }.width('100%');
         }
         Row({ space: 6 })
@@ -973,14 +1040,17 @@ struct Index
             .fontSize(13).fontColor(this.muted()).layoutWeight(1);
           if (this.nSection < 2 && this.strSearch.length === 0)
           {
-            Button('平铺').enabled(!this.bBusy).onClick(() => this.setList(false));
-            Button('列表').enabled(!this.bBusy).onClick(() => this.setList(true));
+            Button('平铺').choiceTone(this.palette(), !(this.nSection === 0 ? this.bShelfList : this.bUpdateList), false)
+              .enabled(!this.bBusy).onClick(() => this.setList(false));
+            Button('列表').choiceTone(this.palette(), this.nSection === 0 ? this.bShelfList : this.bUpdateList, false)
+              .enabled(!this.bBusy).onClick(() => this.setList(true));
           }
           if (this.strSearch.length > 0)
           {
-            Button('退出搜索').enabled(!this.bBusy).onClick(() => this.selectTab(this.nSection));
+            Button('退出搜索').actionTone(this.palette(), false).enabled(!this.bBusy)
+              .onClick(() => this.selectTab(this.nSection));
           }
-          Button('刷新').enabled(!this.bBusy).onClick(() => this.loadLibrary(false));
+          Button('刷新').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.loadLibrary(false));
         }.width('100%');
         if (!this.bBusy && this.vBooks.length === 0)
         {
@@ -1020,39 +1090,45 @@ struct Index
     {
       Row({ space: 8 })
       {
-        Button('返回').onClick(() => this.back());
+        Button('返回').actionTone(this.palette(), false).onClick(() => this.back());
         Text(this.oBook?.title ?? '小说详情').fontSize(20).fontWeight(FontWeight.Bold)
           .fontColor(this.ink()).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
-      }.width('100%');
+      }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
       if (this.oBook)
       {
-        Row({ space: 9 })
+        Column({ space: 7 })
         {
-          this.metadata(this.oBook);
-          if (this.bLocal)
+          Row({ space: 9 })
           {
-            Text('已缓存').fontSize(13).fontColor(this.accent());
+            this.metadata(this.oBook);
+            if (this.bLocal)
+            {
+              Text('已缓存').fontSize(13).fontColor(this.accent());
+            }
+          }.width('100%');
+          if (this.oBook.intro.length > 0)
+          {
+            Text(this.oBook.intro).fontColor(this.muted()).fontSize(14).maxLines(3)
+              .width('100%').textOverflow({ overflow: TextOverflow.Ellipsis });
           }
-        }.width('100%');
-        if (this.oBook.intro.length > 0)
-        {
-          Text(this.oBook.intro).fontColor(this.muted()).fontSize(14).maxLines(3)
-            .width('100%').textOverflow({ overflow: TextOverflow.Ellipsis });
-        }
+        }.width('100%').padding(9).backgroundColor(this.palette().strPanel).borderRadius(10)
+          .border({ width: 1, color: this.palette().strOutline });
       }
       Row({ space: 7 })
       {
-        Button('开始／继续').enabled(!this.bBusy && this.vChapters.length > 0).onClick(() => this.resume());
+        Button('开始／继续').actionTone(this.palette(), true)
+          .enabled(!this.bBusy && this.vChapters.length > 0).onClick(() => this.resume());
         if (this.online())
         {
-          Button('加入书架').enabled(!this.bBusy).onClick(() => this.addShelf());
+          Button('加入书架').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.addShelf());
           if (!this.bLocal)
           {
-            Button('下载缓存').enabled(!this.bDownloading).onClick(() => this.download());
+            Button('下载缓存').actionTone(this.palette(), false).enabled(!this.bDownloading)
+              .onClick(() => this.download());
           }
         }
       }.width('100%');
-      TextInput({ text: this.strFilter, placeholder: '筛选卷名或章名' }).width('100%')
+      TextInput({ text: this.strFilter, placeholder: '筛选卷名或章名' }).width('100%').fieldTone(this.palette())
         .onChange((strValue: string) => { this.strFilter = strValue; });
       this.contentsList(false);
     }.width('100%').height('100%');
@@ -1072,8 +1148,8 @@ struct Index
           {
             ListItem()
             {
-              Text(oVolume.title).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.ink())
-                .width('100%').padding(9).backgroundColor(this.panel()).borderRadius(7);
+              Text(oVolume.title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink())
+                .width('100%').padding(9).backgroundColor(this.palette().strSection).borderRadius(7);
             }
             ForEach(oVolume.chapters.filter(
               (oChapter: NativeChapter) => this.matches(oVolume, oChapter, bReader)), (oChapter: NativeChapter) =>
@@ -1084,16 +1160,20 @@ struct Index
                   {
                     Row({ space: 8 })
                     {
-                      Text(oChapter.title).fontSize(15).fontColor(this.ink()).layoutWeight(1)
+                      Text(oChapter.title).fontSize(15)
+                        .fontColor(bReader && this.isCurrentChapter(oChapter) ?
+                          this.palette().strSelectedText : this.ink()).layoutWeight(1)
                         .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis });
                       if (bReader && this.isCurrentChapter(oChapter))
                       {
-                        Text('当前').fontSize(12).fontColor(this.accent());
+                        Text('当前').fontSize(12).fontWeight(FontWeight.Bold).fontColor(this.palette().strSelectedText);
                       }
                     }.width('100%').padding({ left: 11, right: 11, top: 9, bottom: 9 });
                   }.width('100%').constraintSize({ minHeight: 48 }).borderRadius(8)
-                    .backgroundColor(bReader && this.isCurrentChapter(oChapter) ? this.panel() : this.bg())
-                    .border({ width: bReader && this.isCurrentChapter(oChapter) ? 1 : 0, color: this.accent() })
+                    .backgroundColor(bReader && this.isCurrentChapter(oChapter) ?
+                      this.palette().strSelected : this.palette().strPanel)
+                    .border({ width: 1, color: bReader && this.isCurrentChapter(oChapter) ?
+                      this.palette().strControlEdge : this.palette().strOutline })
                     .accessibilitySelected(bReader && this.isCurrentChapter(oChapter))
                     .enabled(!this.bBusy).onClick(() => this.selectChapter(oChapter, bReader));
                 }
@@ -1116,18 +1196,21 @@ struct Index
     {
       Row({ space: 8 })
       {
-        Button('返回正文').height(this.desktop() ? 40 : 48).enabled(!this.bBusy).onClick(() => this.back());
+        Button('返回正文').height(this.desktop() ? 40 : 48).actionTone(this.palette(), false)
+          .enabled(!this.bBusy).onClick(() => this.back());
         Column({ space: 2 })
         {
           Text('目录').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.ink());
           Text(this.oBook?.title ?? '').fontSize(14).fontColor(this.muted()).width('100%').maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis });
         }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-      }.width('100%');
+      }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
       Text('当前 · ' + (this.vChapters[this.nChapter]?.title ?? ''))
-        .fontSize(14).fontColor(this.accent()).width('100%').maxLines(2)
+        .fontSize(14).fontColor(this.palette().strSelectedText).width('100%').maxLines(2)
+        .padding(8).backgroundColor(this.palette().strSelected).borderRadius(8)
         .textOverflow({ overflow: TextOverflow.Ellipsis });
-      TextInput({ text: this.m_strReaderContentsFilter, placeholder: '筛选卷名或章名' }).width('100%').enabled(!this.bBusy)
+      TextInput({ text: this.m_strReaderContentsFilter, placeholder: '筛选卷名或章名' }).width('100%')
+        .fieldTone(this.palette()).enabled(!this.bBusy)
         .onChange((strValue: string) => { this.m_strReaderContentsFilter = strValue; });
       if (this.bBusy || this.m_strReaderContentsStatus.length > 0)
       {
@@ -1135,7 +1218,7 @@ struct Index
           .fontSize(13).fontColor(this.muted()).width('100%');
       }
       this.contentsList(true);
-    }.width('100%').height('100%').backgroundColor(this.bg());
+    }.width('100%').height('100%').backgroundColor(this.palette().strPage);
   }
 
   @Builder
@@ -1145,12 +1228,12 @@ struct Index
     {
       Row({ space: 8 })
       {
-        Button('返回').enabled(!this.bBusy).onClick(() => this.back());
+        Button('返回').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.back());
         Text(this.oBook?.title ?? '').fontSize(15).fontColor(this.ink()).maxLines(1)
           .layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        Button('目录').enabled(!this.bBusy).onClick(() => this.showReaderContents());
-        Button('书签').onClick(() => this.bookmark());
-      }.width('100%');
+        Button('目录').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.showReaderContents());
+        Button('书签').actionTone(this.palette(), false).onClick(() => this.bookmark());
+      }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
       Scroll(this.oScroll)
       {
         Column({ space: 12 })
@@ -1178,7 +1261,8 @@ struct Index
             }
           }, (oBlock: ChapterBlock) => this.nChapter.toString() + '/' + oBlock.nId.toString());
         }.padding(16).width('100%').constraintSize({ maxWidth: 940 });
-      }.width('100%').layoutWeight(1).backgroundColor(this.panel()).borderRadius(11)
+      }.width('100%').layoutWeight(1).backgroundColor(this.palette().strPaper).borderRadius(11)
+        .border({ width: 1, color: this.palette().strOutline })
         .onDidScroll(() =>
         {
           if (!this.bRestoring && !this.m_bReaderContents)
@@ -1189,13 +1273,14 @@ struct Index
         });
       Row({ space: 8 })
       {
-        Button('上一章').enabled(this.nChapter > 0 && !this.bBusy)
+        Button('上一章').actionTone(this.palette(), false).enabled(this.nChapter > 0 && !this.bBusy)
           .onClick(() => this.openChapter(this.nChapter - 1));
         Text((this.nChapter + 1).toString() + ' / ' + this.vChapters.length.toString())
           .textAlign(TextAlign.Center).fontColor(this.muted()).layoutWeight(1);
-        Button('下一章').enabled(this.nChapter + 1 < this.vChapters.length && !this.bBusy)
+        Button('下一章').actionTone(this.palette(), false)
+          .enabled(this.nChapter + 1 < this.vChapters.length && !this.bBusy)
           .onClick(() => this.openChapter(this.nChapter + 1));
-      }.width('100%');
+      }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
     }.width('100%').height('100%')
       .visibility(this.m_bReaderContents ? Visibility.Hidden : Visibility.Visible);
   }
@@ -1208,70 +1293,86 @@ struct Index
       Column({ space: 12 })
       {
         Text('我的').fontSize(24).fontWeight(FontWeight.Bold).fontColor(this.ink());
-        Text(this.strAccount.length > 0 ? this.strAccount : '尚未登录').fontSize(16).fontColor(this.ink());
-        if (this.strAccount.length > 0)
-        {
-          Button('退出登录').enabled(!this.bDownloading && !this.bBusy).onClick(() => this.logout());
-        }
-        else
-        {
-          Button('登录文库').enabled(!this.bDownloading && !this.bBusy).onClick(() => this.showLogin());
-        }
-        Text('阅读外观').fontWeight(FontWeight.Medium).fontColor(this.ink());
-        Row({ space: 7 })
-        {
-          ForEach(vThemes, (strTheme: string, nChoice: number) =>
-          {
-            Button(strTheme).onClick(() =>
-            {
-              this.nTheme = nChoice;
-              this.store('theme', nChoice);
-            });
-          }, (strTheme: string) => strTheme);
-        };
         Row({ space: 8 })
         {
-          Button('字号 −').onClick(() =>
+          Text(this.strAccount.length > 0 ? this.strAccount : '尚未登录').fontSize(16)
+            .fontWeight(FontWeight.Medium).fontColor(this.ink()).layoutWeight(1);
+          if (this.strAccount.length > 0)
           {
-            this.nFont = Math.max(13, this.nFont - 1);
-            this.store('font', this.nFont);
-          });
-          Text(this.nFont.toString()).fontColor(this.ink());
-          Button('字号 +').onClick(() =>
+            Button('退出登录').actionTone(this.palette(), false).enabled(!this.bDownloading && !this.bBusy)
+              .onClick(() => this.logout());
+          }
+          else
           {
-            this.nFont = Math.min(36, this.nFont + 1);
-            this.store('font', this.nFont);
-          });
-        };
-        Text('阅读历史').fontWeight(FontWeight.Medium).fontColor(this.ink());
+            Button('登录文库').actionTone(this.palette(), true).enabled(!this.bDownloading && !this.bBusy)
+              .onClick(() => this.showLogin());
+          }
+        }.width('100%').padding(11).borderRadius(11).backgroundColor(this.palette().strChrome)
+          .border({ width: 1, color: this.palette().strOutline });
+        Column({ space: 8 })
+        {
+          Text('阅读外观').fontWeight(FontWeight.Bold).fontColor(this.ink());
+          Row({ space: 7 })
+          {
+            ForEach(vThemes, (strTheme: string, nChoice: number) =>
+            {
+              Button(strTheme).choiceTone(this.palette(), this.nTheme === nChoice, false).onClick(() =>
+              {
+                this.nTheme = nChoice;
+                this.store('theme', nChoice);
+              });
+            }, (strTheme: string) => strTheme);
+          };
+          Row({ space: 8 })
+          {
+            Button('字号 −').actionTone(this.palette(), false).onClick(() =>
+            {
+              this.nFont = Math.max(13, this.nFont - 1);
+              this.store('font', this.nFont);
+            });
+            Text(this.nFont.toString()).fontColor(this.ink());
+            Button('字号 +').actionTone(this.palette(), false).onClick(() =>
+            {
+              this.nFont = Math.min(36, this.nFont + 1);
+              this.store('font', this.nFont);
+            });
+          };
+        }.width('100%').alignItems(HorizontalAlign.Start).padding(11).borderRadius(11)
+          .backgroundColor(this.palette().strPanel).border({ width: 1, color: this.palette().strOutline });
+        Text('阅读历史').fontWeight(FontWeight.Bold).fontColor(this.ink()).width('100%')
+          .padding(8).borderRadius(8).backgroundColor(this.palette().strSection);
         ForEach(this.vHistory, (oSpot: ReadingSpot) =>
         {
           Text(oSpot.strTitle + ' · ' + oSpot.strChapter).fontColor(this.ink()).maxLines(2).width('100%')
-            .padding(9).backgroundColor(this.panel()).borderRadius(8)
+            .padding(9).backgroundColor(this.palette().strPanel).borderRadius(8)
+            .border({ width: 1, color: this.palette().strOutline }).hoverEffect(HoverEffect.Highlight)
             .onClick(() => this.openBook(oSpot.nId, oSpot));
         }, (oSpot: ReadingSpot) => oSpot.nId.toString());
-        Text('书签').fontWeight(FontWeight.Medium).fontColor(this.ink());
+        Text('书签').fontWeight(FontWeight.Bold).fontColor(this.ink()).width('100%')
+          .padding(8).borderRadius(8).backgroundColor(this.palette().strSection);
         ForEach(this.vMarks, (oSpot: ReadingSpot, nIndex: number) =>
         {
           Row({ space: 7 })
           {
             Text(oSpot.strTitle + ' · ' + oSpot.strChapter).fontColor(this.ink()).maxLines(2).layoutWeight(1)
               .onClick(() => this.openBook(oSpot.nId, oSpot));
-            Button('删除').onClick(() =>
+            Button('删除').actionTone(this.palette(), false).onClick(() =>
             {
               this.vMarks = this.vMarks.filter((_oEntry: ReadingSpot, nOther: number) => nOther !== nIndex);
               this.store('bookmarks', JSON.stringify(this.vMarks));
             });
-          }.width('100%').padding(8).backgroundColor(this.panel()).borderRadius(8);
+          }.width('100%').padding(8).backgroundColor(this.palette().strPanel).borderRadius(8)
+            .border({ width: 1, color: this.palette().strOutline });
         }, (_oSpot: ReadingSpot, nIndex: number) => nIndex.toString());
         Text('轻小说文库 ' + (this.strAppVersion || '版本未知') + ' · SDK ' + wenku8.sdkVersion())
           .fontSize(13).fontColor(this.muted());
         Row({ space: 8 })
         {
-          Button('检查更新').enabled(!this.bCheckingUpdate).onClick(() => this.checkForUpdates());
+          Button('检查更新').actionTone(this.palette(), false).enabled(!this.bCheckingUpdate)
+            .onClick(() => this.checkForUpdates());
           if (this.strReleaseUrl.length > 0)
           {
-            Button('打开发布页').onClick(() => this.openUpdateRelease());
+            Button('打开发布页').actionTone(this.palette(), true).onClick(() => this.openUpdateRelease());
           }
         };
         if (this.strUpdateStatus.length > 0)
@@ -1320,7 +1421,8 @@ struct Index
       if (this.strStatus.length > 0 || this.strDownload.length > 0)
       {
         Text(this.strStatus.length > 0 ? this.strStatus : this.strDownload)
-          .fontSize(13).fontColor(this.muted()).width('100%').padding(5)
+          .fontSize(13).fontColor(this.ink()).width('100%').padding(7)
+          .backgroundColor(this.palette().strSection).borderRadius(8)
           .visibility(this.m_bReaderContents ? Visibility.Hidden : Visibility.Visible);
       }
     }.height('100%').width('100%').padding(this.desktop() ? 19 : 9);
@@ -1355,9 +1457,10 @@ struct Index
         {
           Row({ space: 10 })
           {
-            Button('返回').onClick(() => this.closeLogin());
+            Button('返回').actionTone(this.palette(), false).onClick(() => this.closeLogin());
             Text('登录文库').fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.ink()).layoutWeight(1);
-          }.width('100%').padding(10);
+          }.width('100%').padding(10).backgroundColor(this.palette().strChrome)
+            .border({ width: { bottom: 1 }, color: this.palette().strOutline });
         }
         Web({ src: strLoginUrl, controller: this.oWeb }).width('100%').layoutWeight(1)
           .javaScriptAccess(true).domStorageAccess(true).fileAccess(false).mixedMode(MixedMode.None)
@@ -1387,9 +1490,9 @@ struct Index
           Text(this.strStatus).fontSize(13).fontColor(this.muted()).padding(8);
         }
       }.width(this.bLogin ? '100%' : 1).height(this.bLogin ? '100%' : 1)
-        .opacity(this.bLogin ? 1 : 0).backgroundColor(this.panel())
+        .opacity(this.bLogin ? 1 : 0).backgroundColor(this.palette().strPanel)
         .hitTestBehavior(this.bLogin ? HitTestMode.Default : HitTestMode.None);
-    }.width('100%').height('100%').backgroundColor(this.bg())
+    }.width('100%').height('100%').backgroundColor(this.palette().strPage)
       .onSizeChange((_oOld: SizeOptions, oNew: SizeOptions) =>
       {
         this.nWidth = Number(oNew.width);

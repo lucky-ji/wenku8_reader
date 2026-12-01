@@ -218,6 +218,7 @@ namespace Wenku8::Reader
         void showMobileAppearance();
         void showMobileReaderTools();
         void showReaderContents();
+        void applyReaderContentsTheme(QTreeWidget* pTree);
         void showReaderSearch();
         void initializeReadAloud();
         void showReadAloud();

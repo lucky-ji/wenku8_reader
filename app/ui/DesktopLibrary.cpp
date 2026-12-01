@@ -144,31 +144,17 @@ namespace Wenku8::Reader
     void ClientWindow::applyDesktopLibraryStyle()
     {
         const auto oColors = colors(m_eTheme);
-        if (!mobileMode())
-        {
-            m_pSearch->setStyleSheet(QString("QLineEdit#novelSearch {selection-color:%1}")
-                                        .arg(oColors.m_oAccentText.name()));
-        }
         m_pDesktopShelfView->setStyleSheet(
             QString("QWidget#desktopLibraryView {background:%1; border:1px solid %2; "
                     "border-radius:10px}").arg(oColors.m_oSection.name(), oColors.m_oBorder.name()));
         const QString strButtonStyle = QString(
             "QPushButton {background:transparent; border:0; border-radius:7px; padding:0} "
-            "QPushButton:hover:enabled {background:%1} "
+            "QPushButton:hover:enabled:!checked {background:%1} "
             "QPushButton:checked {background:%2} "
             "QPushButton:pressed:enabled {background:%2}")
             .arg(oColors.m_oHover.name(), oColors.m_oSelection.name());
         m_pDesktopGrid->setStyleSheet(strButtonStyle);
         m_pDesktopList->setStyleSheet(strButtonStyle);
-        const QString strNavStyle = QString(
-            "QPushButton#nav:hover:enabled {background:%1} "
-            "QPushButton#nav:checked {background:%2; color:%3}")
-            .arg(oColors.m_oHover.name(), oColors.m_oSelection.name(),
-                 oColors.m_oSelectionText.name());
-        for (auto* pNav : m_vNav)
-        {
-            pNav->setStyleSheet(strNavStyle);
-        }
     }
 
     void ClientWindow::updateDesktopLibraryLayout()

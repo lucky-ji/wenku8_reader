@@ -2176,6 +2176,18 @@ namespace Wenku8::Reader
         m_pThemes->setCurrentIndex(int(eTheme));
         m_pThemes->blockSignals(false);
         applyTheme(this, eTheme);
+        for (int nPage = 4; nPage < m_pPages->count(); ++nPage)
+        {
+            applyTheme(m_pPages->widget(nPage), eTheme);
+        }
+        if (m_pReaderDock && m_pReaderDock->widget())
+        {
+            applyTheme(m_pReaderDock->widget(), eTheme);
+        }
+        for (auto* pTree : findChildren<QTreeWidget*>("readerContentsTree"))
+        {
+            applyReaderContentsTheme(pTree);
+        }
         applyDesktopLibraryStyle();
         applyMobileLibraryStyle();
 #ifdef WENKU8_CLIENT_ONLINE
