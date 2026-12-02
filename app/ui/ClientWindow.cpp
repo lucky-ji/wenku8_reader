@@ -894,8 +894,9 @@ namespace Wenku8::Reader
                         updateNetworkActions();
                         if (bAvailable && m_nDiscoveryPendingPage == 0 &&
                             m_pPages->currentIndex() == 1 && m_pCards->count() > 0)
-                            m_pCount->setText(
-                                QString("暂未更新 · 保留上次列表（%1 本）").arg(m_pCards->count()));
+                        {
+                            updateLibraryCount("暂未更新，已保留列表");
+                        }
                     });
             connect(m_pSession, &OnlineSession::chapterImagesReady, this,
                     [this](int nNovel, int nChapter)
@@ -1218,6 +1219,7 @@ namespace Wenku8::Reader
             {
                 resetDiscoveryFeed();
                 m_pCards->clear();
+                m_vLibraryFilters.back() = {};
             }
             if (mobileMode())
             {
@@ -1324,6 +1326,7 @@ namespace Wenku8::Reader
                                                    requestCover(nId);
                                                }));
         pLibraryLayout->addWidget(m_pCards, 1);
+        buildLibraryFilters(pLibraryBar, pLibraryLayout);
         connect(m_pCards, &QListWidget::itemClicked, this,
                 [this](QListWidgetItem* pItem)
                 {
@@ -2393,7 +2396,8 @@ namespace Wenku8::Reader
     {
         if (m_bLoadingBusy)
             return;
-        if (desktopLibraryActive() || isDiscoveryFeed())
+        if (desktopLibraryActive() || isDiscoveryFeed() ||
+            (m_pPages->currentIndex() == 1 && libraryFilter().count()))
         {
             m_oLibraryReturn = {nId, m_pCards->verticalScrollBar()->value(),
                                 m_pTitle->text(), m_pSubtitle->text()};
@@ -2690,7 +2694,7 @@ namespace Wenku8::Reader
                 {
                     showReadAloud();
                 }
-                else
+                else if (strPanel == "书签")
                 {
                     showDesktopBookmarks();
                 }
@@ -2860,15 +2864,23 @@ namespace Wenku8::Reader
                                        (m_pReader->readingMode() == ReadingMode::Paged &&
                                         m_pReader->pageNumber() < m_pReader->pageCount())));
         m_pCards->setEnabled(!bBusy || bAppending);
+        updateLibraryFilterControls();
         updateDesktopLibraryLayout();
         updateReaderProgress();
         updateReaderJumpActions();
         updateVolumePaging();
         updateNetworkActions();
         if (!bBusy && m_pPages->currentIndex() == 1 && m_pCount->text().contains("正在"))
-            m_pCount->setText(m_pCards->count()
-                                  ? QString("%1 本小说 · 已保留上次列表").arg(m_pCards->count())
-                                  : "暂未获取到小说，可刷新重试。");
+        {
+            if (m_pCards->count() > 0)
+            {
+                updateLibraryCount("已保留上次列表");
+            }
+            else
+            {
+                m_pCount->setText("暂未获取到小说，可刷新重试。");
+            }
+        }
     }
     void ClientWindow::message(const QString& strText)
     {
@@ -2967,6 +2979,7 @@ namespace Wenku8::Reader
         m_pIllustrations->setTouchUi(bMobile);
         updateMobileLibraryLayout();
         updateDesktopLibraryLayout();
+        updateLibraryFilterControls();
         m_pPages->setMotionEnabled(bMobile);
         m_pCardsTouch->setEnabled(bMobile);
         m_pTocTouch->setEnabled(bMobile);
@@ -3088,6 +3101,14 @@ namespace Wenku8::Reader
     {
         if (m_bLoadingBusy)
             return;
+        if (m_pPages->currentWidget()->property("readerNoteEditing").toBool())
+        {
+            if (auto* pCancel = m_pPages->currentWidget()->findChild<QPushButton*>("readerNoteCancel"))
+            {
+                pCancel->click();
+                return;
+            }
+        }
         if (!m_vMobileHistory.isEmpty())
         {
             popMobilePage();

@@ -145,6 +145,25 @@ namespace Wenku8::Reader
         }
         fnResult({resolvedPath(strDirectory), exportDirectoryLabel(strDirectory), {}});
     }
+#ifndef Q_OS_IOS
+    void exportTextDocument(QWidget* pParent, const QString& strFileName, const QByteArray& baText,
+                            std::function<void(bool, const QString&)> fnResult)
+    {
+        const auto strPath = QFileDialog::getSaveFileName(
+            pParent, "导出阅读笔记",
+            QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(strFileName),
+            "文本文件 (*.txt)");
+        if (strPath.isEmpty())
+        {
+            fnResult(false, {});
+            return;
+        }
+        QSaveFile oFile(strPath);
+        const bool bSaved = oFile.open(QIODevice::WriteOnly) &&
+                            oFile.write(baText) == baText.size() && oFile.commit();
+        fnResult(bSaved, bSaved ? QString() : QString("无法写入笔记文件，请检查保存位置和磁盘空间。"));
+    }
+#endif
     QString publishExportDirectory(const QString& strStagedBookDirectory,
                                    const QString& strDestination,
                                    std::function<bool()> fnContinue)

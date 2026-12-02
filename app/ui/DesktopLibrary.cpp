@@ -119,11 +119,18 @@ namespace Wenku8::Reader
         {
             return false;
         }
-        if (pWatched == m_pSearch && pEvent->key() == Qt::Key_Down && m_pCards->count() > 0)
+        if (pWatched == m_pSearch && pEvent->key() == Qt::Key_Down && visibleLibraryBookCount() > 0)
         {
-            if (!m_pCards->currentItem())
+            if (!m_pCards->currentItem() || m_pCards->currentItem()->isHidden())
             {
-                m_pCards->setCurrentRow(0);
+                for (int nRow = 0; nRow < m_pCards->count(); ++nRow)
+                {
+                    if (!m_pCards->item(nRow)->isHidden())
+                    {
+                        m_pCards->setCurrentRow(nRow);
+                        break;
+                    }
+                }
             }
             m_pCards->setFocus(Qt::ShortcutFocusReason);
             return true;
@@ -131,7 +138,7 @@ namespace Wenku8::Reader
         if (pWatched == m_pCards &&
             (pEvent->key() == Qt::Key_Return || pEvent->key() == Qt::Key_Enter))
         {
-            if (auto* pItem = m_pCards->currentItem(); pItem && !pEvent->isAutoRepeat())
+            if (auto* pItem = m_pCards->currentItem(); pItem && !pItem->isHidden() && !pEvent->isAutoRepeat())
             {
                 openBook(pItem->data(Qt::UserRole).toInt(),
                          m_nSection == 3 && m_strActiveSearch.isEmpty());
@@ -200,6 +207,7 @@ namespace Wenku8::Reader
             .arg(oSaved.m_strChapterTitle.isEmpty() ? "已读" : oSaved.m_strChapterTitle)
             .arg(nProgress));
         pItem->setData(Qt::UserRole + 7, nProgress);
+        pItem->setData(nLibraryLastReadRole, oSaved.m_oUpdated);
         if (m_nSection == 3 && m_strActiveSearch.isEmpty())
         {
             pItem->setData(Qt::UserRole + 2,

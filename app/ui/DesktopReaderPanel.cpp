@@ -21,6 +21,11 @@ namespace Wenku8::Reader
 
     namespace
     {
+        QString readerPanelTabTitle(const QString& strTitle)
+        {
+            return strTitle == "全书查找" ? QStringLiteral("章内查找") : strTitle;
+        }
+
         void focusReaderPanelContent(QDockWidget* pDock)
         {
             auto* pBody = pDock && pDock->widget()
@@ -31,9 +36,9 @@ namespace Wenku8::Reader
             {
                 return;
             }
-            for (const auto* pName : {"readerSearchInput", "readerContentsSearch"})
+            for (const auto* pName : {"readerSearchInput", "readerBookSearchInput", "readerContentsSearch"})
             {
-                if (auto* pSearch = pPage->findChild<QLineEdit*>(pName))
+                if (auto* pSearch = pPage->findChild<QLineEdit*>(pName); pSearch && pSearch->isEnabled())
                 {
                     pSearch->setFocus(Qt::ShortcutFocusReason);
                     pSearch->selectAll();
@@ -125,6 +130,10 @@ namespace Wenku8::Reader
         {
             showReaderSearch();
         }
+        else if (strTitle == "全书查找")
+        {
+            showBookTextSearch();
+        }
         else if (strTitle == "书签")
         {
             showDesktopBookmarks();
@@ -132,6 +141,10 @@ namespace Wenku8::Reader
         else if (strTitle == "听书")
         {
             showReadAloud();
+        }
+        else if (strTitle == "阅读笔记")
+        {
+            showReaderNotes();
         }
         else
         {
@@ -145,7 +158,8 @@ namespace Wenku8::Reader
             m_bRestoring || m_pPages->currentIndex() != 3 || !m_pReaderDock ||
             !m_pReaderDock->widget() || m_nChapter < 0 || m_nChapter >= m_vFlat.size() ||
             m_pReaderDock->property("bookId").toInt() != m_oBook.m_nId ||
-            m_pReaderDock->property("panelChapter").toInt() != m_vFlat[m_nChapter].m_nId ||
+            (strTitle != "全书查找" &&
+             m_pReaderDock->property("panelChapter").toInt() != m_vFlat[m_nChapter].m_nId) ||
             m_pReaderDock->property("panelTitle").toString() != strTitle)
         {
             return false;
@@ -187,11 +201,12 @@ namespace Wenku8::Reader
             Icon m_eIcon;
             void (ClientWindow::*m_fnOpen)();
         };
-        static const std::array<ReaderTab, 4> vTabs{{
+        static const std::array<ReaderTab, 5> vTabs{{
             {"目录", "目录", Icon::List, &ClientWindow::showReaderContents},
             {"章内查找", "查找", Icon::Search, &ClientWindow::showReaderSearch},
             {"书签", "书签", Icon::Bookmark, &ClientWindow::showDesktopBookmarks},
             {"听书", "听书", Icon::Headphones, &ClientWindow::showReadAloud},
+            {"阅读笔记", "笔记", Icon::Book, &ClientWindow::showReaderNotes},
         }};
         const bool bFirstOpen = !m_pReaderDock;
         if (bFirstOpen)
@@ -269,7 +284,8 @@ namespace Wenku8::Reader
                             // the visible page regardless of which button was pressed.
                             for (int nTab = 0; nTab < int(vTabs.size()); ++nTab)
                             {
-                                if (m_pReaderDock->property("panelTitle") == vTabs[nTab].m_strTitle)
+                                if (readerPanelTabTitle(m_pReaderDock->property("panelTitle").toString()) ==
+                                    vTabs[nTab].m_strTitle)
                                 {
                                     pTabGroup->button(nTab)->setChecked(true);
                                     break;
@@ -287,7 +303,7 @@ namespace Wenku8::Reader
             auto* pBody = new QStackedWidget;
             pBody->setObjectName("readerPanelBody");
             pLayout->addWidget(pBody, 1);
-            auto* pKeyboardHint = paragraph("Ctrl+Alt+1–4 切换功能 · F6 返回正文", "settingsHint");
+            auto* pKeyboardHint = paragraph("Ctrl+Alt+1–5 切换功能 · F6 返回正文", "settingsHint");
             pKeyboardHint->setAccessibleName("阅读侧栏键盘操作提示");
             pLayout->addWidget(pKeyboardHint);
             m_pReaderDock->setWidget(pHost);
@@ -307,7 +323,7 @@ namespace Wenku8::Reader
         auto* pTabGroup = pHost->findChild<QButtonGroup*>("readerPanelTabs");
         for (int nIndex = 0; nIndex < int(vTabs.size()); ++nIndex)
         {
-            if (vTabs[nIndex].m_strTitle == strTitle)
+            if (vTabs[nIndex].m_strTitle == readerPanelTabTitle(strTitle))
             {
                 pTabGroup->button(nIndex)->setChecked(true);
                 break;

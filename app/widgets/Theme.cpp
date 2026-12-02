@@ -149,6 +149,8 @@ namespace Wenku8::Reader
         QPushButton#quiet { background:transparent; border:0; color:%6; }
         QLineEdit, QComboBox { color:%1; background:%14; border:1px solid %15; border-radius:9px; padding:10px 12px; selection-background-color:%10; selection-color:%11; }
         QLineEdit:focus, QComboBox:focus { border-color:%8; }
+        QPlainTextEdit#readerNoteText { color:%1; background:%5; border:1px solid %15; border-radius:9px; padding:8px; selection-background-color:%10; selection-color:%11; }
+        QPlainTextEdit#readerNoteText:focus { border-color:%8; }
         QComboBox:hover { border-color:%11; background:%7; }
         QComboBox::drop-down { border:0; width:24px; }
         QComboBox QAbstractItemView { background:%5; color:%1; selection-background-color:%10; selection-color:%11; border:1px solid %4; padding:6px; }
@@ -355,7 +357,9 @@ namespace Wenku8::Reader
         for (auto* pList : pWidget->findChildren<QListWidget*>())
         {
             if (pList->objectName() != "mobileBookmarkItems" &&
-                pList->objectName() != "bookmarkItems")
+                pList->objectName() != "bookmarkItems" &&
+                pList->objectName() != "readerBookSearchResults" &&
+                pList->objectName() != "readerNoteItems")
             {
                 continue;
             }

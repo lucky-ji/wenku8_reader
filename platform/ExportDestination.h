@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
+#include <QByteArray>
 #include <QString>
 #include <functional>
 class QWidget;
@@ -19,5 +20,8 @@ namespace Wenku8::Reader
     QString publishExportDirectory(const QString& strStagedBookDirectory,
                                    const QString& strDestination,
                                    std::function<bool()> fnContinue = {});
+    // A cancelled picker reports false with an empty error.
+    void exportTextDocument(QWidget* pParent, const QString& strFileName, const QByteArray& baText,
+                            std::function<void(bool, const QString&)> fnResult);
     QString privateDownloadDirectory();
 } // namespace Wenku8::Reader

@@ -8,6 +8,7 @@
 #include <QSettings>
 #include <QSet>
 #include <QPointer>
+#include <array>
 #include <optional>
 class QLabel;
 class QBoxLayout;
@@ -34,6 +35,8 @@ class QTimer;
 namespace Wenku8::Reader
 {
     inline constexpr int nLazyCoverRole = Qt::UserRole + 8;
+    inline constexpr int nLibraryStatusRole = Qt::UserRole + 9;
+    inline constexpr int nLibraryLastReadRole = Qt::UserRole + 10;
 
     class OnlineSession;
     class AnimatedStack;
@@ -100,6 +103,29 @@ namespace Wenku8::Reader
                     *m_pDesktopClearSearch = nullptr;
         QList<QShortcut*> m_vDesktopLibraryShortcuts;
         bool m_bDesktopShelfList = false, m_bDesktopRecentUpdatesList = false;
+        enum class LibraryStatus
+        {
+            Any,
+            Ongoing,
+            Finished,
+            Other
+        };
+        enum class LibraryRead
+        {
+            Any,
+            Week,
+            Month,
+            Unread
+        };
+        struct LibraryFilter
+        {
+            QString m_strAuthor;
+            LibraryStatus m_eStatus = LibraryStatus::Any;
+            LibraryRead m_eRead = LibraryRead::Any;
+            int count() const;
+        };
+        std::array<LibraryFilter, 5> m_vLibraryFilters;
+        QPushButton *m_pLibraryFilterButton = nullptr, *m_pLibraryLoadMore = nullptr;
         struct LibraryReturn
         {
             int m_nBook = 0, m_nScroll = 0;
@@ -220,6 +246,7 @@ namespace Wenku8::Reader
         void showReaderContents();
         void applyReaderContentsTheme(QTreeWidget* pTree);
         void showReaderSearch();
+        void showBookTextSearch();
         void initializeReadAloud();
         void showReadAloud();
         QWidget* createSpeechMini();
@@ -248,6 +275,7 @@ namespace Wenku8::Reader
         void turnReaderPage(int nDirection);
         void updateVolumePaging();
         void showMobileBookmarks();
+        void showReaderNotes();
         void showMobileText(const QString&, const QString&);
         void showAppInformation(int nSection);
         void showDesktopNotices();
@@ -261,13 +289,23 @@ namespace Wenku8::Reader
         void refreshCurrentPage();
         void positionPullIndicators();
         void wireLibraryFeed();
+        void buildLibraryFilters(QHBoxLayout*, QVBoxLayout*);
+        void updateLibraryFilterControls();
+        void showLibraryFilters();
+        void buildLibraryFilterForm(QVBoxLayout*, bool bMobile,
+                                    std::function<void(LibraryFilter)> fnApply);
+        int libraryFilterIndex() const;
+        const LibraryFilter& libraryFilter() const;
+        bool matchesLibraryFilter(const QListWidgetItem&, const QDateTime& oNow) const;
+        void applyLibraryFilters(bool bScrollToTop);
+        int visibleLibraryBookCount() const;
         bool isDiscoveryFeed() const;
         void resetDiscoveryFeed();
-        void loadMoreDiscovery(bool bRetry = false);
+        void loadMoreDiscovery(bool bRetry = false, bool bExplicit = false);
         void finishDiscoveryLoad();
         void receiveLibraryNovels(int nDiscoveryPage, int nDiscoveryLastPage, bool bStale);
         int appendLibraryBooks(const std::vector<Novel>&);
-        void updateLibraryCount();
+        void updateLibraryCount(const QString& strStatus = {});
         void populate(const std::vector<Novel>&);
         void downloadedBooks();
         void cacheBook();

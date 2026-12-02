@@ -19,6 +19,13 @@ namespace Wenku8::Reader
         int m_nChapter = 0, m_nOffset = 0;
         QDateTime m_oCreated;
     };
+    struct ReadingNote
+    {
+        static constexpr int nTextLimit = 4000;
+        QString m_strId, m_strChapterTitle, m_strSnippet, m_strText;
+        int m_nChapter = 0, m_nOffset = 0;
+        QDateTime m_oUpdated;
+    };
     class ReadingState
     {
       public:
@@ -29,6 +36,9 @@ namespace Wenku8::Reader
         QVector<BookmarkEntry> bookmarks(int nNovel);
         QString addBookmark(int nNovel, BookmarkEntry);
         void removeBookmark(int nNovel, const QString& strId);
+        QVector<ReadingNote> notes(int nNovel) const;
+        bool saveNote(int nNovel, const ReadingNote& oNote);
+        bool removeNote(int nNovel, const QString& strId);
 
       private:
         QSettings& m_oSettings;

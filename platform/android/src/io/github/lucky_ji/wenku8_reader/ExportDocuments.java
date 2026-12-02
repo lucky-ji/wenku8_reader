@@ -52,6 +52,27 @@ public final class ExportDocuments
     {
         return new File(oContext.getFilesDir(), "books").getAbsolutePath();
     }
+    public static boolean writeTextDocument(Context oContext, Intent oData, byte[] vText)
+    {
+        Uri oUri = oData == null ? null : oData.getData();
+        if (oUri == null || !"content".equals(oUri.getScheme()))
+        {
+            return false;
+        }
+        try (OutputStream oStream = oContext.getContentResolver().openOutputStream(oUri, "wt"))
+        {
+            if (oStream == null)
+            {
+                return false;
+            }
+            oStream.write(vText);
+            return true;
+        }
+        catch (IOException | RuntimeException oError)
+        {
+            return false;
+        }
+    }
     private static Uri rootDocument(String strTree)
     {
         Uri oTree = Uri.parse(strTree);

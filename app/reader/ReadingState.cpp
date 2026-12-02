@@ -159,4 +159,95 @@ namespace Wenku8::Reader
             m_oSettings.sync();
         }
     }
+    QVector<ReadingNote> ReadingState::notes(int nNovel) const
+    {
+        if (nNovel <= 0)
+        {
+            return {};
+        }
+        const auto strGroup = key(nNovel) + "/notes";
+        m_oSettings.beginGroup(strGroup);
+        const auto vIds = m_oSettings.childKeys();
+        m_oSettings.endGroup();
+        QVector<ReadingNote> vNotes;
+        for (const auto& strId : vIds)
+        {
+            if (QUuid(strId).isNull())
+            {
+                continue;
+            }
+            const auto oSaved = m_oSettings.value(strGroup + '/' + strId).toMap();
+            ReadingNote oNote;
+            oNote.m_strId = strId;
+            oNote.m_nChapter = oSaved.value("chapter").toInt();
+            oNote.m_nOffset = qMax(0, oSaved.value("offset").toInt());
+            oNote.m_strChapterTitle = oSaved.value("title").toString();
+            oNote.m_strSnippet = oSaved.value("snippet").toString();
+            oNote.m_strText = oSaved.value("text").toString();
+            oNote.m_oUpdated = oSaved.value("updated").toDateTime();
+            if (oNote.m_nChapter > 0 && !oNote.m_strText.isEmpty() && oNote.m_oUpdated.isValid())
+            {
+                vNotes.append(oNote);
+            }
+        }
+        std::sort(vNotes.begin(), vNotes.end(), [](const ReadingNote& oLeft, const ReadingNote& oRight)
+        {
+            return oLeft.m_oUpdated == oRight.m_oUpdated ? oLeft.m_strId < oRight.m_strId
+                                                        : oLeft.m_oUpdated > oRight.m_oUpdated;
+        });
+        return vNotes;
+    }
+    bool ReadingState::saveNote(int nNovel, const ReadingNote& oNote)
+    {
+        const auto strText = oNote.m_strText.trimmed();
+        if (nNovel <= 0 || oNote.m_nChapter <= 0 || strText.isEmpty() ||
+            strText.size() > ReadingNote::nTextLimit ||
+            (!oNote.m_strId.isEmpty() && QUuid(oNote.m_strId).isNull()))
+        {
+            return false;
+        }
+        const auto strId = oNote.m_strId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces)
+                                                 : oNote.m_strId;
+        const auto strKey = key(nNovel) + "/notes/" + strId;
+        const auto oPrevious = m_oSettings.value(strKey);
+        m_oSettings.setValue(strKey, QVariantMap{
+            {"chapter", oNote.m_nChapter}, {"offset", qMax(0, oNote.m_nOffset)},
+            {"title", oNote.m_strChapterTitle.left(200)}, {"snippet", oNote.m_strSnippet.left(140)},
+            {"text", strText}, {"updated", QDateTime::currentDateTimeUtc()}});
+        m_oSettings.sync();
+        if (m_oSettings.status() == QSettings::NoError)
+        {
+            return true;
+        }
+        if (oPrevious.isValid())
+        {
+            m_oSettings.setValue(strKey, oPrevious);
+        }
+        else
+        {
+            m_oSettings.remove(strKey);
+        }
+        return false;
+    }
+    bool ReadingState::removeNote(int nNovel, const QString& strId)
+    {
+        if (nNovel <= 0 || QUuid(strId).isNull())
+        {
+            return false;
+        }
+        const auto strKey = key(nNovel) + "/notes/" + strId;
+        const auto oPrevious = m_oSettings.value(strKey);
+        if (!oPrevious.isValid())
+        {
+            return false;
+        }
+        m_oSettings.remove(strKey);
+        m_oSettings.sync();
+        if (m_oSettings.status() == QSettings::NoError)
+        {
+            return true;
+        }
+        m_oSettings.setValue(strKey, oPrevious);
+        return false;
+    }
 } // namespace Wenku8::Reader

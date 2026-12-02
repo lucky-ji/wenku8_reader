@@ -225,6 +225,7 @@ namespace Wenku8::Reader
         m_pMobileList->setChecked(bList);
         m_pMobileShelfView->setVisible(bTouch && bLibrary && (bShelf || bRecentUpdates));
         m_pMobileContinue->setVisible(bTouch && bLibrary && bShelf && m_bShowContinueReading &&
+                                      !libraryFilter().count() &&
                                       height() >= 500 &&
                                       m_pMobileContinue->book() > 0);
         if (m_pCards->property("mobileCards").toBool() != bTouch ||

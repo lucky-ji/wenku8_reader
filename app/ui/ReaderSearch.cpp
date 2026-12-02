@@ -37,6 +37,16 @@ namespace Wenku8::Reader
         pPage->setProperty("touchUi", bMobile);
         pLayout->addWidget(paragraph(QString::fromUtf8(m_vFlat[m_nChapter].m_strTitle.c_str()),
                                      "sectionTitle"));
+        auto* pBookSearch = action("全书查找", "readerSearchWholeBook", Icon::Search);
+        pBookSearch->setProperty("controlAction", true);
+        pLayout->addWidget(pBookSearch);
+        connect(pBookSearch, &QPushButton::clicked, pPage, [this, pPage, bMobile]
+        {
+            if (bMobile ? m_pPages->currentWidget() == pPage : pPage->isVisible())
+            {
+                showBookTextSearch();
+            }
+        });
         auto* pSearchGroup = controlGroup(pLayout);
         auto* pSearch = new QLineEdit;
         pSearch->setObjectName("readerSearchInput");

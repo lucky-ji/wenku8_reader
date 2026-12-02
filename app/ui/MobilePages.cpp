@@ -400,7 +400,14 @@ namespace Wenku8::Reader
         pAdd->setProperty("controlAction", true);
         pAdd->setEnabled(canReadBook() && !m_bLoadingBusy && m_nChapter >= 0 &&
                          m_nChapter < m_vFlat.size());
-        pLayout->addWidget(pAdd);
+        auto* pActions = new QHBoxLayout;
+        pActions->addWidget(pAdd, 1);
+        auto* pNotes = action("阅读笔记", "mobileOpenNotes", Icon::Book);
+        pNotes->setProperty("mobileRow", false);
+        pNotes->setProperty("controlAction", true);
+        pActions->addWidget(pNotes, 1);
+        pLayout->addLayout(pActions);
+        connect(pNotes, &QPushButton::clicked, this, &ClientWindow::showReaderNotes);
         connect(pAdd, &QPushButton::clicked, pPage,
                 [this]
                 {

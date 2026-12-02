@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QPointer>
 #include <QWidget>
+#include <QtConcurrentRun>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -178,6 +179,82 @@ namespace Wenku8::Reader
         if (!jniOK())
         {
             fnDeliver({{}, {}, "无法打开系统目录选择器，请检查系统文件应用是否可用。"});
+        }
+    }
+    void exportTextDocument(QWidget* pParent, const QString& strFileName, const QByteArray& baText,
+                            std::function<void(bool, const QString&)> fnResult)
+    {
+        const QPointer<QWidget> pGuard(pParent);
+        const auto pDelivered = std::make_shared<std::atomic<bool>>(false);
+        const auto fnDeliver = [pGuard, fnResult, pDelivered](bool bSaved, const QString& strError)
+        {
+            if (!pDelivered->exchange(true) && qApp)
+            {
+                QMetaObject::invokeMethod(qApp, [pGuard, fnResult, bSaved, strError]
+                {
+                    if (pGuard)
+                    {
+                        fnResult(bSaved, strError);
+                    }
+                }, Qt::QueuedConnection);
+            }
+        };
+        const auto oAction = QAndroidJniObject::fromString("android.intent.action.CREATE_DOCUMENT");
+        const auto oCategory = QAndroidJniObject::fromString("android.intent.category.OPENABLE");
+        const auto oMime = QAndroidJniObject::fromString("text/plain");
+        const auto oTitle = QAndroidJniObject::fromString("android.intent.extra.TITLE");
+        const auto oName = QAndroidJniObject::fromString(strFileName);
+        QAndroidJniObject oIntent("android/content/Intent", "(Ljava/lang/String;)V",
+                                  oAction.object<jstring>());
+        oIntent.callObjectMethod("addCategory", "(Ljava/lang/String;)Landroid/content/Intent;",
+                                 oCategory.object<jstring>());
+        oIntent.callObjectMethod("setType", "(Ljava/lang/String;)Landroid/content/Intent;",
+                                 oMime.object<jstring>());
+        oIntent.callObjectMethod("putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                                 oTitle.object<jstring>(), oName.object<jstring>());
+        if (!jniOK() || !oIntent.isValid())
+        {
+            fnDeliver(false, "无法打开系统文件选择器。");
+            return;
+        }
+        const int nRequest = 0x6200 + (oNextRequest.fetch_add(1) & 0x0fff);
+        QtAndroid::startActivity(oIntent, nRequest,
+            [fnDeliver, baText](int, int nResult, const QAndroidJniObject& oData)
+            {
+                if (nResult != -1)
+                {
+                    fnDeliver(false, {});
+                    return;
+                }
+                QtConcurrent::run([fnDeliver, baText, oData]
+                {
+                    QAndroidJniEnvironment oEnvironment;
+                    jbyteArray pBytes = oEnvironment->NewByteArray(baText.size());
+                    bool bSaved = false;
+                    if (pBytes && jniOK())
+                    {
+                        oEnvironment->SetByteArrayRegion(pBytes, 0, baText.size(),
+                            reinterpret_cast<const jbyte*>(baText.constData()));
+                        if (jniOK())
+                        {
+                            bSaved = QAndroidJniObject::callStaticMethod<jboolean>(pJavaClass,
+                                "writeTextDocument",
+                                "(Landroid/content/Context;Landroid/content/Intent;[B)Z",
+                                QtAndroid::androidContext().object(), oData.object(), pBytes);
+                            bSaved = jniOK() && bSaved;
+                        }
+                        oEnvironment->DeleteLocalRef(pBytes);
+                    }
+                    else
+                    {
+                        jniOK();
+                    }
+                    fnDeliver(bSaved, bSaved ? QString() : QString("无法写入笔记文件，请重新选择保存位置。"));
+                });
+            });
+        if (!jniOK())
+        {
+            fnDeliver(false, "无法打开系统文件选择器。");
         }
     }
     QString publishExportDirectory(const QString& strStagedBookDirectory,

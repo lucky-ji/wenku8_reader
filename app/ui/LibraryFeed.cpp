@@ -24,7 +24,7 @@ namespace Wenku8::Reader
         const auto fnSchedule = [this]
         {
             if (isDiscoveryFeed() && !m_bLoadingBusy && m_nDiscoveryPage < m_nDiscoveryLastPage &&
-                !m_bDiscoveryAppendFailed)
+                !m_bDiscoveryAppendFailed && !libraryFilter().count())
             {
                 m_pDiscoveryLoadTimer->start();
             }
@@ -50,7 +50,7 @@ namespace Wenku8::Reader
         m_bDiscoveryAppendFailed = false;
     }
 
-    void ClientWindow::loadMoreDiscovery(bool bRetry)
+    void ClientWindow::loadMoreDiscovery(bool bRetry, bool bExplicit)
     {
 #ifdef WENKU8_CLIENT_ONLINE
         if (!isDiscoveryFeed() || !m_pCards->isVisible() || m_bLoadingBusy || !m_pSession ||
@@ -61,7 +61,7 @@ namespace Wenku8::Reader
         }
         const auto* pScroll = m_pCards->verticalScrollBar();
         if (!bRetry &&
-            (pScroll->maximum() - pScroll->value() > 24 ||
+            ((!bExplicit && (libraryFilter().count() || pScroll->maximum() - pScroll->value() > 24)) ||
              (m_nRetryContext == m_nBusinessContext && m_pSession->hasRetryableRequest())))
         {
             return;
@@ -73,6 +73,7 @@ namespace Wenku8::Reader
         m_pSession->latest(m_nDiscoveryPendingPage, bRetry);
 #else
         Q_UNUSED(bRetry);
+        Q_UNUSED(bExplicit);
 #endif
     }
 
@@ -157,6 +158,7 @@ namespace Wenku8::Reader
         const bool bDiscovery = isDiscoveryFeed();
         const bool bDownloads = m_nSection == 2 && m_strActiveSearch.isEmpty();
         const int nPreviousCount = m_pCards->count();
+        const auto oNow = QDateTime::currentDateTime();
         QSet<int> vIds;
         if (bDiscovery)
         {
@@ -187,6 +189,9 @@ namespace Wenku8::Reader
             pItem->setData(Qt::UserRole, oNovel.m_nId);
             pItem->setData(Qt::UserRole + 1, strAuthor);
             pItem->setData(Qt::UserRole + 2, bDownloads ? QString("已缓存") : strStatus);
+            const auto eStatus = strStatus == "连载中" ? LibraryStatus::Ongoing
+                               : strStatus == "已完结" ? LibraryStatus::Finished : LibraryStatus::Other;
+            pItem->setData(nLibraryStatusRole, int(eStatus));
             if (bDiscovery)
             {
                 pItem->setData(nLazyCoverRole, true);
@@ -219,6 +224,10 @@ namespace Wenku8::Reader
             }
             pItem->setToolTip("<qt>" + strToolTip + "</qt>");
             m_pCards->addItem(pItem);
+            if (!matchesLibraryFilter(*pItem, oNow))
+            {
+                pItem->setHidden(true);
+            }
             if (!bDiscovery)
             {
                 requestCover(oNovel.m_nId);
@@ -227,8 +236,9 @@ namespace Wenku8::Reader
         return m_pCards->count() - nPreviousCount;
     }
 
-    void ClientWindow::updateLibraryCount()
+    void ClientWindow::updateLibraryCount(const QString& strStatus)
     {
+        updateLibraryFilterControls();
         const int nCount = m_pCards->count();
         if (nCount == 0)
         {
@@ -238,21 +248,32 @@ namespace Wenku8::Reader
                                                           : QString("没有找到匹配的小说。"));
             return;
         }
-        QString strCount = QString("%1 本小说").arg(nCount);
+        const int nVisible = visibleLibraryBookCount();
+        const bool bFiltered = libraryFilter().count() > 0;
+        const bool bCompactCount = bFiltered && mobileMode();
+        const QString strSeparator = bCompactCount ? "\n" : " · ";
+        QString strCount = bFiltered
+            ? QString(bCompactCount ? "匹配 %1 本\n已加载 %2 本" : "匹配 %1 / 已加载 %2 本")
+                .arg(nVisible).arg(nCount)
+            : QString("%1 本小说").arg(nCount);
         if (isDiscoveryFeed())
         {
             if (m_nDiscoveryPendingPage > m_nDiscoveryPage)
             {
-                strCount += " · 正在加载更多…";
+                strCount += strSeparator + "正在加载更多…";
             }
             else if (m_bDiscoveryAppendFailed)
             {
-                strCount += " · 加载更多失败";
+                strCount += strSeparator + "加载更多失败";
             }
             else if (m_nDiscoveryPage > 0 && m_nDiscoveryPage == m_nDiscoveryLastPage)
             {
-                strCount += " · 已到底";
+                strCount += strSeparator + "已到底";
             }
+        }
+        if (!strStatus.isEmpty())
+        {
+            strCount += strSeparator + strStatus;
         }
         m_pCount->setText(strCount);
     }
@@ -280,10 +301,17 @@ namespace Wenku8::Reader
                 {
                     setLibraryPosition(pItem, *oSaved);
                 }
-                m_pCards->setCurrentItem(pItem);
                 pSelected = pItem;
                 break;
             }
+        }
+        if (libraryFilter().count())
+        {
+            applyLibraryFilters(false);
+        }
+        if (pSelected && !pSelected->isHidden())
+        {
+            m_pCards->setCurrentItem(pSelected);
         }
         if (!mobileMode())
         {
@@ -291,10 +319,14 @@ namespace Wenku8::Reader
         }
         m_pCards->doItemsLayout();
         m_pCards->verticalScrollBar()->setValue(oReturn.m_nScroll);
-        if (pSelected &&
+        if (pSelected && !pSelected->isHidden() &&
             !m_pCards->viewport()->rect().intersects(m_pCards->visualItemRect(pSelected)))
         {
             m_pCards->scrollToItem(pSelected, QAbstractItemView::EnsureVisible);
+        }
+        if (mobileMode())
+        {
+            m_pCards->horizontalScrollBar()->setValue(0);
         }
         return true;
     }
