@@ -2,6 +2,8 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
+import { util } from '@kit.ArkTS';
+import { text } from '@kit.ArkGraphics2D';
 import { webview } from '@kit.ArkWeb';
 import { image } from '@kit.ImageKit';
 import wenku8, {
@@ -9,10 +11,36 @@ import wenku8, {
 } from 'libwenku8_bridge.so';
 import { BrowserSession, isLibraryUrl, strLoginUrl } from '../services/BrowserSession';
 import { checkLatestRelease, installedAppVersion, strRepositoryUrl, UpdateState } from '../services/UpdateCheck';
+import { BookMatch, ChapterBlock, findChapterMatches, literalPattern, nBookSearchLimit, splitChapter } from '../services/ReaderSearch';
+import { ReadingNote, exportNotes, nNotesPerBook, nNoteTextLimit, readNotes, writeNotes } from '../services/ReaderNotes';
 
 const vTitles: string[] = ['我的书架', '最近更新', '下载缓存', '我的'];
 const vTabs: string[] = ['书架', '最近更新', '下载缓存', '我的'];
 const vThemes: string[] = ['明亮', '暗色', '护眼'];
+const vLibraryStatuses: SelectOption[] = [
+  { value: '全部状态' }, { value: '连载中' }, { value: '已完结' }, { value: '其他或未知' }
+];
+const vLibraryReading: SelectOption[] = [
+  { value: '阅读状态' }, { value: '有阅读记录' }, { value: '最近 7 天' },
+  { value: '最近 30 天' }, { value: '无阅读记录' }
+];
+
+enum LibraryReading
+{
+  All,
+  History,
+  LastWeek,
+  LastMonth,
+  NoHistory
+}
+
+enum ReaderTool
+{
+  None,
+  Contents,
+  Search,
+  Notes
+}
 
 interface ThemePalette
 {
@@ -90,13 +118,7 @@ interface ReadingSpot
   nOffset: number;
   strTitle: string;
   strChapter: string;
-}
-
-interface ChapterBlock
-{
-  nId: number;
-  strValue: string;
-  bImage: boolean;
+  nUpdated?: number;
 }
 
 interface Bitmap
@@ -131,13 +153,30 @@ struct Index
   @State private bShelfList: boolean = false;
   @State private bUpdateList: boolean = true;
   @State private vBooks: NativeNovel[] = [];
+  @State private m_bLibraryFiltersOpen: boolean = false;
+  @State private m_strLibraryAuthor: string = '';
+  @State private m_nLibraryStatus: number = 0;
+  @State private m_nLibraryReading: number = LibraryReading.All;
   @State private oBook: NativeNovel | undefined = undefined;
   @State private vVolumes: NativeVolume[] = [];
   @State private vChapters: NativeChapter[] = [];
   @State private strFilter: string = '';
-  @State private m_bReaderContents: boolean = false;
+  @State private m_eReaderTool: ReaderTool = ReaderTool.None;
   @State private m_strReaderContentsFilter: string = '';
   @State private m_strReaderContentsStatus: string = '';
+  @State private m_strBookQuery: string = '';
+  @State private m_strBookSearchStatus: string = '';
+  @State private m_bBookSearching: boolean = false;
+  @State private m_vBookMatches: BookMatch[] = [];
+  @State private m_oReaderMatch: BookMatch | undefined = undefined;
+  @State private m_vNotes: ReadingNote[] = [];
+  @State private m_strNotesStatus: string = '';
+  @State private m_bNotesBusy: boolean = false;
+  @State private m_bNotesReady: boolean = false;
+  @State private m_bNoteEditing: boolean = false;
+  @State private m_bNoteDeletePending: boolean = false;
+  @State private m_strNoteDraft: string = '';
+  @State private m_oEditingNote: ReadingNote | undefined = undefined;
   @State private nChapter: number = 0;
   @State private vBlocks: ChapterBlock[] = [];
   @State private vBitmaps: Bitmap[] = [];
@@ -157,9 +196,12 @@ struct Index
   private nProbeTimer: number = -1;
   private nSaveTimer: number = -1;
   private nReaderGeneration: number = 0;
+  private m_nBookSearchGeneration: number = 0;
+  private m_oNoteSpot?: ReadingSpot;
   private bProbing: boolean = false;
   private bRestoring: boolean = false;
   private readonly oScroll: Scroller = new Scroller();
+  private readonly m_oMatchText: TextController = new TextController();
   private readonly oWeb: webview.WebviewController = new webview.WebviewController();
   private readonly oBrowser: BrowserSession = new BrowserSession(this.oWeb);
 
@@ -171,6 +213,7 @@ struct Index
   aboutToDisappear(): void
   {
     this.saveSpot();
+    this.cancelBookSearch();
     clearInterval(this.nProbeTimer);
     clearTimeout(this.nSaveTimer);
     this.oBrowser.invalidate();
@@ -178,7 +221,7 @@ struct Index
 
   onBackPress(): boolean
   {
-    if (this.bLogin || this.strPage !== 'library' || this.strSearch.length > 0)
+    if (this.bLogin || this.strPage !== 'library' || this.strSearch.length > 0 || this.m_bLibraryFiltersOpen)
     {
       this.back();
       return true;
@@ -413,14 +456,19 @@ struct Index
 
   private selectTab(nTab: number): void
   {
-    if (this.bBusy)
+    if (this.bBusy || this.m_bNotesBusy)
     {
       return;
     }
     this.saveSpot();
     this.closeLogin();
     this.nSection = nTab;
-    this.m_bReaderContents = false;
+    this.cancelBookSearch();
+    ++this.nReaderGeneration;
+    this.bRestoring = false;
+    this.m_eReaderTool = ReaderTool.None;
+    this.m_bLibraryFiltersOpen = false;
+    this.clearLibraryFilters();
     this.strPage = 'library';
     this.strQuery = '';
     this.strSearch = '';
@@ -448,11 +496,11 @@ struct Index
     }
   }
 
-  private async loadLibrary(bAppend: boolean): Promise<void>
+  private async loadLibrary(bAppend: boolean, bExplicit: boolean = false): Promise<void>
   {
     if (this.bBusy || this.nSection > 2 || (this.nSection < 2 && !this.online()) ||
       (bAppend && (this.nSection !== 1 || this.strSearch.length > 0 || this.nPage >= this.nLastPage ||
-        this.strStatus.length > 0)))
+        (!bExplicit && this.strStatus.length > 0))))
     {
       return;
     }
@@ -510,6 +558,50 @@ struct Index
       this.bUpdateList = bList;
       this.store('updateList', bList);
     }
+  }
+
+  private hasLibraryFilters(): boolean
+  {
+    return this.m_strLibraryAuthor.trim().length > 0 || this.m_nLibraryStatus !== 0 ||
+      this.m_nLibraryReading !== LibraryReading.All;
+  }
+
+  private clearLibraryFilters(): void
+  {
+    this.m_strLibraryAuthor = '';
+    this.m_nLibraryStatus = 0;
+    this.m_nLibraryReading = LibraryReading.All;
+  }
+
+  private libraryStatus(strStatus: string): number
+  {
+    const strValue = strStatus.trim();
+    if (['连载', '连载中', '連載', '連載中'].includes(strValue))
+    {
+      return 1;
+    }
+    return ['完成', '已完成', '完结', '已完结', '完結', '已完結', '完本', '已完本', '全本'].includes(strValue) ? 2 : 3;
+  }
+
+  private filteredBooks(): NativeNovel[]
+  {
+    if (!this.hasLibraryFilters())
+    {
+      return this.vBooks;
+    }
+    const strAuthor = this.m_strLibraryAuthor.trim().toLowerCase();
+    const nDays = this.m_nLibraryReading === LibraryReading.LastWeek ? 7 :
+      this.m_nLibraryReading === LibraryReading.LastMonth ? 30 : 0;
+    const nNow = Date.now();
+    const nEarliest = nNow - nDays * 24 * 60 * 60 * 1000;
+    const vRead = new Set<number>(this.vHistory.filter((oSpot: ReadingSpot) =>
+      nDays === 0 || (oSpot.nUpdated !== undefined && oSpot.nUpdated >= nEarliest && oSpot.nUpdated <= nNow))
+      .map((oSpot: ReadingSpot) => oSpot.nId));
+    return this.vBooks.filter((oBook: NativeNovel) =>
+      oBook.author.toLowerCase().includes(strAuthor) &&
+      (this.m_nLibraryStatus === 0 || this.libraryStatus(oBook.status) === this.m_nLibraryStatus) &&
+      (this.m_nLibraryReading === LibraryReading.All ||
+        vRead.has(oBook.id) === (this.m_nLibraryReading !== LibraryReading.NoHistory)));
   }
 
   private async openBook(nId: number, oAnchor?: ReadingSpot): Promise<void>
@@ -577,7 +669,7 @@ struct Index
     this.openChapter(nIndex >= 0 ? nIndex : 0, nIndex >= 0 ? oSpot?.nOffset ?? 0 : 0);
   }
 
-  private async openChapter(nIndex: number, nOffset: number = 0): Promise<void>
+  private async openChapter(nIndex: number, nOffset: number = 0, oMatch?: BookMatch): Promise<void>
   {
     const oBook = this.oBook;
     if (!oBook || this.bBusy || nIndex < 0 || nIndex >= this.vChapters.length)
@@ -585,7 +677,8 @@ struct Index
       return;
     }
     this.saveSpot();
-    const bFromContents = this.m_bReaderContents;
+    const bFromContents = this.m_eReaderTool === ReaderTool.Contents;
+    const bFromNotes = this.m_eReaderTool === ReaderTool.Notes;
     const strReaderStatus = this.strStatus;
     this.bBusy = true;
     if (bFromContents)
@@ -605,21 +698,16 @@ struct Index
       const oResult = this.bLocal ? await wenku8.run(oInput) : await this.request(oInput);
       const nGeneration = ++this.nReaderGeneration;
       this.nChapter = nIndex;
-      this.vBlocks = this.splitChapter(oResult.text ?? '');
+      this.vBlocks = splitChapter(oResult.text ?? '');
+      const strBlock = oMatch ? this.vBlocks[oMatch.nBlock]?.strValue : undefined;
+      this.m_oReaderMatch = oMatch && strBlock?.slice(oMatch.nStart, oMatch.nStart + oMatch.nLength) ===
+        oMatch.strMatched ? oMatch : undefined;
       this.vBitmaps = [];
       this.bRestoring = true;
-      this.m_bReaderContents = false;
+      this.m_eReaderTool = ReaderTool.None;
       this.strStatus = '';
       this.strPage = 'reader';
-      setTimeout(() =>
-      {
-        if (this.strPage === 'reader' && nGeneration === this.nReaderGeneration)
-        {
-          this.oScroll.scrollTo({ xOffset: 0, yOffset: nOffset });
-          this.bRestoring = false;
-          this.saveSpot();
-        }
-      }, 150);
+      this.restoreChapterPosition(nGeneration, nOffset, 3);
       if (this.bLocal)
       {
         this.loadImages(oBook.id, nGeneration);
@@ -633,6 +721,16 @@ struct Index
         this.m_strReaderContentsStatus = this.strStatus;
         this.strStatus = strReaderStatus;
       }
+      else if (oMatch)
+      {
+        this.m_strBookSearchStatus = this.strStatus;
+        this.strStatus = strReaderStatus;
+      }
+      else if (bFromNotes)
+      {
+        this.m_strNotesStatus = this.strStatus;
+        this.strStatus = strReaderStatus;
+      }
     }
     finally
     {
@@ -640,32 +738,56 @@ struct Index
     }
   }
 
-  private splitChapter(strText: string): ChapterBlock[]
+  private restoreChapterPosition(nGeneration: number, nOffset: number, nAttempts: number): void
   {
-    const vSegments = strText.split('<!--image-->');
-    const vResult: ChapterBlock[] = [];
-    vSegments.forEach((strSegment: string, nIndex: number) =>
+    setTimeout(() =>
     {
-      const strValue = strSegment.trim();
-      if (nIndex % 2 === 1 && nIndex + 1 < vSegments.length)
+      if (this.strPage !== 'reader' || nGeneration !== this.nReaderGeneration)
       {
-        if (/^https?:\/\/(img\.wenku8\.com|pic\.wenku8\.com|pic\.777743\.xyz)\//.test(strValue))
+        return;
+      }
+      const oMatch = this.m_oReaderMatch;
+      let nTarget = nOffset;
+      if (oMatch)
+      {
+        const nMatchTarget = this.matchScrollOffset(oMatch);
+        if (nMatchTarget >= 0)
         {
-          vResult.push({ nId: vResult.length, strValue: strValue, bImage: true });
+          nTarget = nMatchTarget;
+        }
+        else if (nAttempts > 0)
+        {
+          this.restoreChapterPosition(nGeneration, nOffset, nAttempts - 1);
+          return;
         }
       }
-      else
+      this.oScroll.scrollTo({ xOffset: 0, yOffset: nTarget });
+      this.bRestoring = false;
+      this.saveSpot();
+    }, 150);
+  }
+
+  private matchScrollOffset(oMatch: BookMatch): number
+  {
+    try
+    {
+      const oContext = this.getUIContext();
+      const oUtils = oContext.getComponentUtils();
+      const oTarget = oUtils.getRectangleById('reader-match');
+      const oViewport = oUtils.getRectangleById('reader-scroll');
+      if (oTarget.size.height > 0 && oViewport.size.height > 0)
       {
-        strValue.split(/\r?\n/).forEach((strLine: string) =>
-        {
-          if (strLine.trim().length > 0)
-          {
-            vResult.push({ nId: vResult.length, strValue: strLine.trim(), bImage: false });
-          }
-        });
+        const vRects = this.m_oMatchText.getLayoutManager().getRectsForRange({ start: oMatch.nStart,
+          end: oMatch.nStart + oMatch.nLength }, text.RectWidthStyle.TIGHT, text.RectHeightStyle.TIGHT);
+        const nY = oTarget.windowOffset.y - oViewport.windowOffset.y + (vRects[0]?.rect.top ?? 0);
+        return Math.max(0, this.oScroll.currentOffset().yOffset + oContext.px2vp(nY) - 12);
       }
-    });
-    return vResult;
+    }
+    catch
+    {
+      // The matching element may not have reached the first layout pass.
+    }
+    return -1;
   }
 
   private async loadImages(nId: number, nGeneration: number): Promise<void>
@@ -735,6 +857,7 @@ struct Index
     const oSpot = this.getSpot();
     if (oSpot)
     {
+      oSpot.nUpdated = Date.now();
       this.vHistory = [oSpot].concat(this.vHistory.filter((oOld: ReadingSpot) => oOld.nId !== oSpot.nId))
         .slice(0, 100);
       this.store('history', JSON.stringify(this.vHistory));
@@ -813,11 +936,22 @@ struct Index
     {
       this.closeLogin();
     }
-    else if (!this.bBusy)
+    else if (!this.bBusy && !this.m_bNotesBusy)
     {
-      if (this.m_bReaderContents)
+      if (this.m_eReaderTool !== ReaderTool.None)
       {
-        this.m_bReaderContents = false;
+        if (this.m_eReaderTool === ReaderTool.Notes && this.m_bNoteEditing)
+        {
+          this.closeNoteEditor();
+          return;
+        }
+        this.cancelBookSearch();
+        this.m_eReaderTool = ReaderTool.None;
+        return;
+      }
+      if (this.strPage === 'library' && this.m_bLibraryFiltersOpen)
+      {
+        this.m_bLibraryFiltersOpen = false;
         return;
       }
       this.saveSpot();
@@ -825,6 +959,7 @@ struct Index
       if (this.strPage === 'reader')
       {
         ++this.nReaderGeneration;
+        this.bRestoring = false;
         this.vBitmaps = [];
         this.strPage = 'details';
       }
@@ -861,7 +996,244 @@ struct Index
     this.saveSpot();
     this.m_strReaderContentsFilter = '';
     this.m_strReaderContentsStatus = '';
-    this.m_bReaderContents = true;
+    this.m_eReaderTool = ReaderTool.Contents;
+  }
+
+  private showBookSearch(): void
+  {
+    if (this.bBusy || this.bRestoring)
+    {
+      return;
+    }
+    clearTimeout(this.nSaveTimer);
+    this.saveSpot();
+    this.m_strBookQuery = '';
+    this.m_vBookMatches = [];
+    this.m_strBookSearchStatus = this.bLocal ? '搜索已下载章节的正文。' : '请先为这本小说下载缓存。';
+    this.m_eReaderTool = ReaderTool.Search;
+  }
+
+  private cancelBookSearch(): void
+  {
+    ++this.m_nBookSearchGeneration;
+    this.m_bBookSearching = false;
+  }
+
+  private async searchBook(): Promise<void>
+  {
+    const oBook = this.oBook;
+    const strQuery = this.m_strBookQuery.trim();
+    if (!oBook || !this.bLocal || this.bBusy || this.m_bBookSearching || strQuery.length === 0)
+    {
+      return;
+    }
+    this.m_bBookSearching = true;
+    this.m_vBookMatches = [];
+    this.m_strBookSearchStatus = '正在搜索已下载的章节…';
+    const oPattern = literalPattern(strQuery);
+    const nGeneration = ++this.m_nBookSearchGeneration;
+    const vMatches: BookMatch[] = [];
+    const vChapters = this.vChapters.slice();
+    let nVisited = 0;
+    let nReadable = 0;
+    for (const oChapter of vChapters)
+    {
+      try
+      {
+        const oResult = await wenku8.run({ operation: 'cachedChapter', cacheDir: this.strStorage,
+          id: oBook.id, chapterId: oChapter.id });
+        if (nGeneration !== this.m_nBookSearchGeneration)
+        {
+          return;
+        }
+        if (oResult.text !== undefined)
+        {
+          ++nReadable;
+          const vChapterMatches = findChapterMatches(splitChapter(oResult.text), oChapter.id, oChapter.title,
+            oPattern, nBookSearchLimit - vMatches.length);
+          vMatches.push(...vChapterMatches);
+        }
+      }
+      catch
+      {
+        // An unreadable chapter does not prevent searching the other local chapters.
+      }
+      if (nGeneration !== this.m_nBookSearchGeneration)
+      {
+        return;
+      }
+      ++nVisited;
+      if (nVisited % 8 === 0)
+      {
+        this.m_strBookSearchStatus = '已检查 ' + nVisited.toString() + ' / ' + vChapters.length.toString() + ' 章';
+      }
+      if (vMatches.length >= nBookSearchLimit)
+      {
+        break;
+      }
+    }
+    this.m_bBookSearching = false;
+    this.m_vBookMatches = vMatches;
+    const strResult = nReadable === 0 ? '没有可搜索的章节' :
+      vMatches.length >= nBookSearchLimit ? '显示前 ' + nBookSearchLimit.toString() + ' 条结果' :
+      vMatches.length === 0 ? '未找到匹配内容' : vMatches.length.toString() + ' 条结果';
+    this.m_strBookSearchStatus = strResult + ' · 已搜索 ' + nReadable.toString() + ' / ' +
+      vChapters.length.toString() + ' 章';
+  }
+
+  private openBookMatch(oMatch: BookMatch): void
+  {
+    const nIndex = this.vChapters.findIndex((oChapter: NativeChapter) => oChapter.id === oMatch.nChapter);
+    this.openChapter(nIndex, 0, oMatch);
+  }
+
+  private isMatchingBlock(oBlock: ChapterBlock): boolean
+  {
+    return this.m_oReaderMatch !== undefined && this.m_oReaderMatch.nBlock === oBlock.nId;
+  }
+
+  private async showNotes(): Promise<void>
+  {
+    const oSpot = this.getSpot();
+    if (!oSpot || this.bBusy || this.m_bNotesBusy)
+    {
+      return;
+    }
+    clearTimeout(this.nSaveTimer);
+    this.saveSpot();
+    this.m_oNoteSpot = oSpot;
+    this.m_vNotes = [];
+    this.m_bNotesReady = false;
+    this.closeNoteEditor();
+    this.m_strNotesStatus = '正在读取本书笔记…';
+    this.m_eReaderTool = ReaderTool.Notes;
+    this.m_bNotesBusy = true;
+    try
+    {
+      this.m_vNotes = await readNotes(this.strStorage, oSpot.nId);
+      this.m_bNotesReady = true;
+      this.m_strNotesStatus = this.m_vNotes.length === 0 ? '本书还没有阅读笔记。' : '';
+    }
+    catch
+    {
+      this.m_strNotesStatus = '暂时无法读取笔记。返回正文后可重新打开。';
+    }
+    finally
+    {
+      this.m_bNotesBusy = false;
+    }
+  }
+
+  private editNote(oNote?: ReadingNote): void
+  {
+    this.m_strNotesStatus = '';
+    this.m_oEditingNote = oNote;
+    this.m_strNoteDraft = oNote?.strText ?? '';
+    this.m_bNoteDeletePending = false;
+    this.m_bNoteEditing = true;
+  }
+
+  private closeNoteEditor(): void
+  {
+    this.m_bNoteEditing = false;
+    this.m_bNoteDeletePending = false;
+    this.m_oEditingNote = undefined;
+    this.m_strNoteDraft = '';
+    this.m_strNotesStatus = '';
+  }
+
+  private async saveNote(): Promise<void>
+  {
+    const oSpot = this.m_oNoteSpot;
+    const oOriginal = this.m_oEditingNote;
+    const strText = this.m_strNoteDraft.trim();
+    if (!oSpot || !this.m_bNotesReady || this.m_bNotesBusy || strText.length === 0 ||
+      (!oOriginal && this.m_vNotes.length >= nNotesPerBook))
+    {
+      return;
+    }
+    const oNote: ReadingNote = {
+      strId: oOriginal?.strId ?? util.generateRandomUUID(),
+      nChapter: oOriginal?.nChapter ?? oSpot.nChapter,
+      nOffset: oOriginal?.nOffset ?? oSpot.nOffset,
+      strChapter: oOriginal?.strChapter ?? oSpot.strChapter,
+      strText: strText,
+      nUpdated: Date.now()
+    };
+    const vNext = [oNote].concat(this.m_vNotes.filter((oEntry: ReadingNote) => oEntry.strId !== oNote.strId));
+    await this.persistNotes(oSpot.nId, vNext, '笔记已保存。');
+  }
+
+  private async deleteNote(): Promise<void>
+  {
+    const oNote = this.m_oEditingNote;
+    const oSpot = this.m_oNoteSpot;
+    if (!oNote || !oSpot || this.m_bNotesBusy)
+    {
+      return;
+    }
+    if (!this.m_bNoteDeletePending)
+    {
+      this.m_bNoteDeletePending = true;
+      return;
+    }
+    const vNext = this.m_vNotes.filter((oEntry: ReadingNote) => oEntry.strId !== oNote.strId);
+    await this.persistNotes(oSpot.nId, vNext, '笔记已删除。');
+  }
+
+  private async persistNotes(nBook: number, vNotes: ReadingNote[], strSuccess: string): Promise<void>
+  {
+    this.m_bNotesBusy = true;
+    try
+    {
+      await writeNotes(this.strStorage, nBook, vNotes);
+      this.m_vNotes = vNotes;
+      this.closeNoteEditor();
+      this.m_strNotesStatus = strSuccess;
+    }
+    catch
+    {
+      this.m_strNotesStatus = '暂时无法保存笔记，请重试。';
+    }
+    finally
+    {
+      this.m_bNotesBusy = false;
+    }
+  }
+
+  private openNote(oNote: ReadingNote): void
+  {
+    const nIndex = this.vChapters.findIndex((oChapter: NativeChapter) => oChapter.id === oNote.nChapter);
+    if (nIndex < 0)
+    {
+      this.m_strNotesStatus = '目录中找不到笔记对应的章节。';
+      return;
+    }
+    this.openChapter(nIndex, oNote.nOffset);
+  }
+
+  private async exportBookNotes(): Promise<void>
+  {
+    const oSpot = this.m_oNoteSpot;
+    if (!oSpot || this.m_bNotesBusy || this.m_vNotes.length === 0)
+    {
+      return;
+    }
+    this.m_bNotesBusy = true;
+    try
+    {
+      const oContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const bExported = await exportNotes(oContext, oSpot.nId, oSpot.strTitle, this.m_vNotes);
+      this.m_strNotesStatus = bExported ? '本书笔记已导出。' : '';
+    }
+    catch
+    {
+      this.m_strNotesStatus = '暂时无法导出笔记，请重试。';
+    }
+    finally
+    {
+      this.m_bNotesBusy = false;
+    }
   }
 
   private selectChapter(oChapter: NativeChapter, bReader: boolean): void
@@ -1002,6 +1374,31 @@ struct Index
   }
 
   @Builder
+  private libraryFilters()
+  {
+    Column({ space: 8 })
+    {
+      TextInput({ text: this.m_strLibraryAuthor, placeholder: '筛选已加载书目的作者' })
+        .maxLength(80).fieldTone(this.palette()).width('100%').enabled(!this.bBusy)
+        .onChange((strAuthor: string) => { this.m_strLibraryAuthor = strAuthor; });
+      Row({ space: 6 })
+      {
+        Select(vLibraryStatuses).selected(this.m_nLibraryStatus).value(vLibraryStatuses[this.m_nLibraryStatus].value)
+          .fontColor(this.ink()).backgroundColor(this.palette().strControl)
+          .optionBgColor(this.palette().strPanel).optionFontColor(this.ink())
+          .layoutWeight(1).enabled(!this.bBusy).onSelect((nIndex: number) => { this.m_nLibraryStatus = nIndex; });
+        Select(vLibraryReading).selected(this.m_nLibraryReading).value(vLibraryReading[this.m_nLibraryReading].value)
+          .fontColor(this.ink()).backgroundColor(this.palette().strControl)
+          .optionBgColor(this.palette().strPanel).optionFontColor(this.ink())
+          .layoutWeight(1).enabled(!this.bBusy).onSelect((nIndex: number) => { this.m_nLibraryReading = nIndex; });
+        Button('清除').actionTone(this.palette(), false).enabled(!this.bBusy && this.hasLibraryFilters())
+          .onClick(() => this.clearLibraryFilters());
+      }.width('100%');
+    }.width('100%').padding(9).backgroundColor(this.palette().strPanel).borderRadius(10)
+      .border({ width: 1, color: this.palette().strOutline });
+  }
+
+  @Builder
   private library()
   {
     Column({ space: 10 })
@@ -1036,7 +1433,9 @@ struct Index
         }
         Row({ space: 6 })
         {
-          Text(this.bBusy ? '正在加载…' : this.vBooks.length.toString() + ' 本小说')
+          Text(this.bBusy ? '正在加载…' : this.hasLibraryFilters() ?
+            this.filteredBooks().length.toString() + ' / ' + this.vBooks.length.toString() + ' 本' :
+            this.vBooks.length.toString() + ' 本小说')
             .fontSize(13).fontColor(this.muted()).layoutWeight(1);
           if (this.nSection < 2 && this.strSearch.length === 0)
           {
@@ -1050,11 +1449,18 @@ struct Index
             Button('退出搜索').actionTone(this.palette(), false).enabled(!this.bBusy)
               .onClick(() => this.selectTab(this.nSection));
           }
+          Button('筛选').choiceTone(this.palette(), this.m_bLibraryFiltersOpen || this.hasLibraryFilters(), false)
+            .enabled(!this.bBusy).onClick(() => { this.m_bLibraryFiltersOpen = !this.m_bLibraryFiltersOpen; });
           Button('刷新').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.loadLibrary(false));
         }.width('100%');
-        if (!this.bBusy && this.vBooks.length === 0)
+        if (this.m_bLibraryFiltersOpen)
         {
-          Text(this.nSection === 2 ? '还没有已下载的小说。' : '暂无可显示的小说。')
+          this.libraryFilters();
+        }
+        if (!this.bBusy && this.filteredBooks().length === 0)
+        {
+          Text(this.hasLibraryFilters() ? '已加载的小说中没有匹配项。' :
+            this.nSection === 2 ? '还没有已下载的小说。' : '暂无可显示的小说。')
             .fontColor(this.muted()).padding(11);
         }
         if (this.nSection < 2 && this.strSearch.length === 0 &&
@@ -1062,22 +1468,27 @@ struct Index
         {
           Grid()
           {
-            ForEach(this.vBooks, (oNovel: NativeNovel) =>
+            ForEach(this.filteredBooks(), (oNovel: NativeNovel) =>
             {
               GridItem() { this.card(oNovel, true); }
             }, (oNovel: NativeNovel) => oNovel.id.toString());
           }.columnsTemplate(this.columns()).columnsGap(9).rowsGap(9).width('100%').layoutWeight(1)
-            .onReachEnd(() => this.loadLibrary(true));
+            .onReachEnd(() => { if (!this.hasLibraryFilters()) { this.loadLibrary(true); } });
         }
         else
         {
           List({ space: 7 })
           {
-            ForEach(this.vBooks, (oNovel: NativeNovel) =>
+            ForEach(this.filteredBooks(), (oNovel: NativeNovel) =>
             {
               ListItem() { this.card(oNovel, false); }
             }, (oNovel: NativeNovel) => oNovel.id.toString());
-          }.width('100%').layoutWeight(1).onReachEnd(() => this.loadLibrary(true));
+          }.width('100%').layoutWeight(1).onReachEnd(() => { if (!this.hasLibraryFilters()) { this.loadLibrary(true); } });
+        }
+        if (this.hasLibraryFilters() && this.nSection === 1 && this.strSearch.length === 0 && this.nPage < this.nLastPage)
+        {
+          Button('加载下一页').actionTone(this.palette(), false).height(44).enabled(!this.bBusy)
+            .onClick(() => this.loadLibrary(true, true));
         }
       }
     }.width('100%').height('100%');
@@ -1128,8 +1539,12 @@ struct Index
           }
         }
       }.width('100%');
-      TextInput({ text: this.strFilter, placeholder: '筛选卷名或章名' }).width('100%').fieldTone(this.palette())
-        .onChange((strValue: string) => { this.strFilter = strValue; });
+      Row({ space: 7 })
+      {
+        TextInput({ text: this.strFilter, placeholder: '筛选卷名或章名' }).layoutWeight(1).fieldTone(this.palette())
+          .onChange((strValue: string) => { this.strFilter = strValue; });
+        Button('全书搜索').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.showBookSearch());
+      }.width('100%');
       this.contentsList(false);
     }.width('100%').height('100%');
   }
@@ -1222,6 +1637,163 @@ struct Index
   }
 
   @Builder
+  private readerSearch()
+  {
+    Column({ space: 9 })
+    {
+      Row({ space: 8 })
+      {
+        Button(this.strPage === 'reader' ? '返回正文' : '返回详情').height(this.desktop() ? 40 : 48)
+          .actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.back());
+        Column({ space: 2 })
+        {
+          Text('全书搜索').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.ink());
+          Text(this.oBook?.title ?? '').fontSize(14).fontColor(this.muted()).width('100%').maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+      }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
+      if (this.bLocal)
+      {
+        Row({ space: 6 })
+        {
+          TextInput({ text: this.m_strBookQuery, placeholder: '输入要查找的正文' }).maxLength(120).layoutWeight(1)
+            .fieldTone(this.palette()).enabled(!this.bBusy && !this.m_bBookSearching)
+            .onChange((strValue: string) =>
+            {
+              if (this.m_strBookQuery !== strValue)
+              {
+                this.m_strBookQuery = strValue;
+                this.m_vBookMatches = [];
+                this.m_strBookSearchStatus = '搜索已下载章节的正文。';
+              }
+            })
+            .onSubmit(() => this.searchBook());
+          if (this.m_bBookSearching)
+          {
+            Button('取消').actionTone(this.palette(), false).onClick(() =>
+            {
+              this.cancelBookSearch();
+              this.m_strBookSearchStatus = '搜索已取消。';
+            });
+          }
+          else
+          {
+            Button('搜索').actionTone(this.palette(), true).enabled(!this.bBusy && this.m_strBookQuery.trim().length > 0)
+              .onClick(() => this.searchBook());
+          }
+        }.width('100%');
+      }
+      Text(this.bBusy ? '正在定位章节…' : this.m_strBookSearchStatus).fontSize(14).fontColor(this.muted()).width('100%');
+      List({ space: 6 })
+      {
+        ForEach(this.m_vBookMatches, (oMatch: BookMatch) =>
+        {
+          ListItem()
+          {
+            Button({ type: ButtonType.Normal })
+            {
+              Column({ space: 4 })
+              {
+                Text(oMatch.strChapter).fontSize(15).fontWeight(FontWeight.Bold).fontColor(this.ink()).width('100%')
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                Text(oMatch.strSnippet).fontSize(13).fontColor(this.muted()).width('100%')
+                  .maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis });
+              }.width('100%').padding(9).alignItems(HorizontalAlign.Start);
+            }.width('100%').constraintSize({ minHeight: 52 }).borderRadius(8).backgroundColor(this.palette().strPanel)
+              .border({ width: 1, color: this.palette().strOutline }).enabled(!this.bBusy).onClick(() => this.openBookMatch(oMatch));
+          }
+        }, (oMatch: BookMatch) => oMatch.nChapter.toString() + '/' + oMatch.nBlock.toString() + '/' + oMatch.nStart.toString());
+      }.width('100%').layoutWeight(1);
+    }.width('100%').height('100%').backgroundColor(this.palette().strPage);
+  }
+
+  @Builder
+  private readerNotes()
+  {
+    Column({ space: 9 })
+    {
+      Row({ space: 8 })
+      {
+        Button(this.m_bNoteEditing ? '返回笔记' : '返回正文').height(this.desktop() ? 40 : 48)
+          .actionTone(this.palette(), false).enabled(!this.bBusy && !this.m_bNotesBusy).onClick(() => this.back());
+        Column({ space: 2 })
+        {
+          Text('阅读笔记').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.ink());
+          Text(this.oBook?.title ?? '').fontSize(14).fontColor(this.muted()).width('100%').maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+      }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
+      if (this.m_strNotesStatus.length > 0 || this.bBusy)
+      {
+        Text(this.bBusy ? '正在定位章节…' : this.m_strNotesStatus).fontSize(14).fontColor(this.muted()).width('100%');
+      }
+      if (this.m_bNoteEditing)
+      {
+        Text(this.m_oEditingNote?.strChapter ?? this.m_oNoteSpot?.strChapter ?? '').fontColor(this.ink())
+          .fontSize(15).fontWeight(FontWeight.Bold).width('100%');
+        TextArea({ text: this.m_strNoteDraft, placeholder: '写下此处的阅读笔记' }).maxLength(nNoteTextLimit)
+          .fontColor(this.ink()).placeholderColor(this.muted()).backgroundColor(this.palette().strPanel)
+          .border({ width: 1, color: this.palette().strControlEdge }).borderRadius(9)
+          .enabled(!this.m_bNotesBusy).layoutWeight(1).width('100%')
+          .onChange((strText: string) => { this.m_strNoteDraft = strText; });
+        Row({ space: 7 })
+        {
+          Button('保存').actionTone(this.palette(), true).enabled(!this.m_bNotesBusy && this.m_strNoteDraft.trim().length > 0)
+            .onClick(() => this.saveNote());
+          Button('取消').actionTone(this.palette(), false).enabled(!this.m_bNotesBusy).onClick(() => this.closeNoteEditor());
+          Blank();
+          if (this.m_oEditingNote)
+          {
+            Button(this.m_bNoteDeletePending ? '确认删除' : '删除').actionTone(this.palette(), false)
+              .enabled(!this.m_bNotesBusy).onClick(() => this.deleteNote());
+          }
+        }.width('100%');
+      }
+      else
+      {
+        Row({ space: 7 })
+        {
+          Button('写笔记').actionTone(this.palette(), true)
+            .enabled(this.m_bNotesReady && !this.m_bNotesBusy && !this.bBusy && this.m_vNotes.length < nNotesPerBook)
+            .onClick(() => this.editNote());
+          Button('导出本书笔记').actionTone(this.palette(), false)
+            .enabled(!this.m_bNotesBusy && !this.bBusy && this.m_vNotes.length > 0).onClick(() => this.exportBookNotes());
+        }.width('100%');
+        if (this.m_bNotesReady && this.m_vNotes.length === 0 && this.m_strNotesStatus.length === 0)
+        {
+          Text('本书还没有阅读笔记。').fontSize(14).fontColor(this.muted()).width('100%');
+        }
+        List({ space: 7 })
+        {
+          ForEach(this.m_vNotes, (oNote: ReadingNote) =>
+          {
+            ListItem()
+            {
+              Column({ space: 7 })
+              {
+                Text(oNote.strChapter).fontSize(15).fontWeight(FontWeight.Bold).fontColor(this.ink()).width('100%')
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                Text(oNote.strText).fontSize(14).fontColor(this.ink()).width('100%')
+                  .maxLines(4).textOverflow({ overflow: TextOverflow.Ellipsis });
+                Row({ space: 7 })
+                {
+                  Text(new Date(oNote.nUpdated).toLocaleString()).fontSize(12).fontColor(this.muted()).layoutWeight(1);
+                  Button('定位').actionTone(this.palette(), false).enabled(!this.bBusy && !this.m_bNotesBusy)
+                    .onClick(() => this.openNote(oNote));
+                  Button('编辑').actionTone(this.palette(), false).enabled(!this.bBusy && !this.m_bNotesBusy)
+                    .onClick(() => this.editNote(oNote));
+                }.width('100%');
+              }.width('100%').padding(9).alignItems(HorizontalAlign.Start)
+                .backgroundColor(this.palette().strPanel).borderRadius(8)
+                .border({ width: 1, color: this.palette().strOutline });
+            }
+          }, (oNote: ReadingNote) => oNote.strId + '/' + oNote.nUpdated.toString());
+        }.width('100%').layoutWeight(1);
+      }
+    }.width('100%').height('100%').backgroundColor(this.palette().strPage);
+  }
+
+  @Builder
   private reader()
   {
     Column({ space: 8 })
@@ -1232,6 +1804,7 @@ struct Index
         Text(this.oBook?.title ?? '').fontSize(15).fontColor(this.ink()).maxLines(1)
           .layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         Button('目录').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.showReaderContents());
+        Button('搜索').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.showBookSearch());
         Button('书签').actionTone(this.palette(), false).onClick(() => this.bookmark());
       }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
       Scroll(this.oScroll)
@@ -1242,7 +1815,18 @@ struct Index
             .fontColor(this.ink()).fontWeight(FontWeight.Bold).width('100%').padding({ bottom: 9 });
           ForEach(this.vBlocks, (oBlock: ChapterBlock) =>
           {
-            if (!oBlock.bImage)
+            if (this.isMatchingBlock(oBlock))
+            {
+              Text(undefined, { controller: this.m_oMatchText })
+              {
+                Span(oBlock.strValue.slice(0, this.m_oReaderMatch?.nStart ?? 0));
+                Span(this.m_oReaderMatch?.strMatched ?? '').fontColor(this.palette().strSelectedText)
+                  .textBackgroundStyle({ color: this.palette().strSelected, radius: 3 });
+                Span(oBlock.strValue.slice((this.m_oReaderMatch?.nStart ?? 0) + (this.m_oReaderMatch?.nLength ?? 0)));
+              }.id('reader-match').fontSize(this.nFont).fontColor(this.ink()).width('100%')
+                .lineHeight(this.nFont * 1.65).textIndent(this.nFont * 2);
+            }
+            else if (!oBlock.bImage)
             {
               Text(oBlock.strValue).fontSize(this.nFont).fontColor(this.ink()).width('100%')
                 .lineHeight(this.nFont * 1.65).textIndent(this.nFont * 2);
@@ -1261,11 +1845,11 @@ struct Index
             }
           }, (oBlock: ChapterBlock) => this.nChapter.toString() + '/' + oBlock.nId.toString());
         }.padding(16).width('100%').constraintSize({ maxWidth: 940 });
-      }.width('100%').layoutWeight(1).backgroundColor(this.palette().strPaper).borderRadius(11)
+      }.id('reader-scroll').width('100%').layoutWeight(1).backgroundColor(this.palette().strPaper).borderRadius(11)
         .border({ width: 1, color: this.palette().strOutline })
         .onDidScroll(() =>
         {
-          if (!this.bRestoring && !this.m_bReaderContents)
+          if (!this.bRestoring && this.m_eReaderTool === ReaderTool.None)
           {
             clearTimeout(this.nSaveTimer);
             this.nSaveTimer = setTimeout(() => this.saveSpot(), 330);
@@ -1277,12 +1861,13 @@ struct Index
           .onClick(() => this.openChapter(this.nChapter - 1));
         Text((this.nChapter + 1).toString() + ' / ' + this.vChapters.length.toString())
           .textAlign(TextAlign.Center).fontColor(this.muted()).layoutWeight(1);
+        Button('笔记').actionTone(this.palette(), false).enabled(!this.bBusy).onClick(() => this.showNotes());
         Button('下一章').actionTone(this.palette(), false)
           .enabled(this.nChapter + 1 < this.vChapters.length && !this.bBusy)
           .onClick(() => this.openChapter(this.nChapter + 1));
       }.width('100%').padding(7).backgroundColor(this.palette().strChrome).borderRadius(10);
     }.width('100%').height('100%')
-      .visibility(this.m_bReaderContents ? Visibility.Hidden : Visibility.Visible);
+      .visibility(this.m_eReaderTool === ReaderTool.None ? Visibility.Visible : Visibility.Hidden);
   }
 
   @Builder
@@ -1399,11 +1984,23 @@ struct Index
             // Keep the reader's Scroller mounted so closing the directory does not
             // request the chapter again or recreate its scroll position.
             this.reader();
-            if (this.m_bReaderContents)
+            if (this.m_eReaderTool === ReaderTool.Contents)
             {
               this.readerContents();
             }
+            else if (this.m_eReaderTool === ReaderTool.Search)
+            {
+              this.readerSearch();
+            }
+            else if (this.m_eReaderTool === ReaderTool.Notes)
+            {
+              this.readerNotes();
+            }
           }.width('100%').height('100%');
+        }
+        else if (this.m_eReaderTool === ReaderTool.Search)
+        {
+          this.readerSearch();
         }
         else if (this.strPage === 'details')
         {
@@ -1423,7 +2020,7 @@ struct Index
         Text(this.strStatus.length > 0 ? this.strStatus : this.strDownload)
           .fontSize(13).fontColor(this.ink()).width('100%').padding(7)
           .backgroundColor(this.palette().strSection).borderRadius(8)
-          .visibility(this.m_bReaderContents ? Visibility.Hidden : Visibility.Visible);
+          .visibility(this.m_eReaderTool === ReaderTool.None ? Visibility.Visible : Visibility.Hidden);
       }
     }.height('100%').width('100%').padding(this.desktop() ? 19 : 9);
   }
