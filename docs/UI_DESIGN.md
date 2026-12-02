@@ -58,3 +58,9 @@
 - 启动后显示客户端导航，书架与最近更新等待会话验证，下载缓存立即可用。「我的」承载网页登录入口。后台验证成功时保留离线阅读与滚动位置。
 - 详情展示最近阅读的章节及本章进度。目录可按卷名或章名筛选，清除时恢复卷的展开状态。桌面宽窗和宽幅移动横屏并排显示简介与目录。继续阅读参考 [Kavita](https://wiki.kavitareader.com/guides/features/opds/) 的章节进度。
 - 移动阅读的进度区在滚动模式显示章序，翻页模式显示当前页和总页数，拖动时预览目标页。正文中间显示或收起工具栏，翻页模式的两侧分别翻到上一页和下一页。参考 [KOReader 阅读进度](https://koreader.rocks/user_guide/#L2-reading-progress-1) 和 [Readest 阅读工具](https://readest.com/docs/reading#reader-interface)。
+
+## 1.0.10 阅读辅助与书目筛选
+
+- 书目筛选可组合作者、连载状态和阅读时间。当筛选已加载的书目时，仍可手动加载最近更新的下一页。参考 [calibre 标签浏览器](https://manual.calibre-ebook.com/gui.html#tag-browser)。
+- 全书查找逐章读取已下载的正文，展示匹配上下文与扫描范围，支持取消并跳转到结果。参考 [Readest 全文搜索](https://github.com/readest/readest) 与 [KOReader 搜索结果](https://github.com/koreader/koreader/blob/master/frontend/apps/reader/modules/readersearch.lua)。
+- 阅读笔记按书保存在本机，记录对应章节和阅读位置。桌面可在阅读侧栏打开，移动端可从书签进入。导出使用系统文件选择器，保存为 UTF-8 文本。参考 [KOReader 笔记导出](https://github.com/koreader/koreader/blob/master/plugins/exporter.koplugin/main.lua)。
