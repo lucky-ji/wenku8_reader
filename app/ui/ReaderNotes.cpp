@@ -260,7 +260,7 @@ namespace Wenku8::Reader
             fnShowList();
             jumpToReaderPosition(int(itChapter - m_vFlat.cbegin()), nOffset);
         });
-        connect(pExport, &QPushButton::clicked, pPage, [this, pPage, pExport, pFeedback, pNotes, strBookTitle, nBook]
+        connect(pExport, &QPushButton::clicked, pPage, [pPage, pExport, pFeedback, pNotes, strBookTitle, nBook]
         {
             if (pNotes->isEmpty())
             {
@@ -278,7 +278,7 @@ namespace Wenku8::Reader
             pExport->setEnabled(false);
             const QPointer<QWidget> pGuard(pPage);
             exportTextDocument(pPage, QString("阅读笔记-%1.txt").arg(nBook), strText.toUtf8(),
-                [this, pGuard, pExport, pFeedback, pNotes](bool bSaved, const QString& strError)
+                [pGuard, pExport, pFeedback, pNotes](bool bSaved, const QString& strError)
                 {
                     if (!pGuard)
                     {
@@ -286,12 +286,8 @@ namespace Wenku8::Reader
                     }
                     pExport->setProperty("exporting", false);
                     pExport->setEnabled(!pNotes->isEmpty());
-                    pFeedback->setText(strError);
-                    pFeedback->setVisible(!strError.isEmpty());
-                    if (bSaved)
-                    {
-                        message("笔记已导出。");
-                    }
+                    pFeedback->setText(bSaved ? QString("笔记已导出。") : strError);
+                    pFeedback->setVisible(bSaved || !strError.isEmpty());
                 });
         });
 

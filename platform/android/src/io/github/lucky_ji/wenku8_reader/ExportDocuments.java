@@ -63,13 +63,24 @@ public final class ExportDocuments
         {
             if (oStream == null)
             {
-                return false;
+                throw new IOException("Document provider did not open the new file");
             }
             oStream.write(vText);
             return true;
         }
         catch (IOException | RuntimeException oError)
         {
+            // ACTION_CREATE_DOCUMENT creates a new file even when the name already exists.
+            try
+            {
+                if (DocumentsContract.isDocumentUri(oContext, oUri))
+                {
+                    DocumentsContract.deleteDocument(oContext.getContentResolver(), oUri);
+                }
+            }
+            catch (IOException | RuntimeException oCleanupError)
+            {
+            }
             return false;
         }
     }
