@@ -25,6 +25,8 @@ Windows 默认 SDK cURL 使用系统 Schannel，不为此链接 OpenSSL。Androi
 
 原生桌面构建补充：Linux x86_64 与 macOS Intel 使用官方 Qt 5.15.2，macOS SDK cURL 使用系统 SecureTransport；Linux SDK cURL 使用发行版 Mbed TLS，采用 GPL-2.0-or-later 许可选项。Ubuntu 24.04 ARM64 使用系统 Qt 5.15.13、Qt WebEngine 5.15.16 及系统 Mbed TLS，不随应用复制这些系统库。Linux 包内的 `BUILD-METADATA.json`、`RUNTIME-DEPENDENCIES.txt` 与对应源码材料记录实际系统包及源码版本，不能将其视为使用了表中全部同版本的私有库。QtMacExtras、QtX11Extras 等实际分发模块的原始源码与声明随桌面对应源码保留。
 
+macOS ARM64 使用 Homebrew Qt 5.15.19 和操作系统提供的 WKWebView。程序包记录实际分发的 Homebrew 组件及其版本、构建配方和源码来源，随包保留组件许可。参见 [依赖来源](docs/DEPENDENCIES.md)。
+
 鸿蒙 HAP 的 SDK 桥接库静态链接 cURL、libxml2、TinyXML-2 和 Mbed TLS，并分发 DevEco 工具链的 `libc++_shared.so`。ArkUI、ArkWeb 和 ICU 由系统提供。依赖原始文本随 HAP 分发。[鸿蒙构建说明](platform/harmony/README.md)
 
 iOS 使用系统 WKWebView、SecureTransport 和编码转换库。应用静态链接 Qt 5.15.2、Qt Speech 与 C++ SDK，使用上述同版本组件的原始许可与对应源码。[iOS 构建与登录验证](platform/ios/README.md)

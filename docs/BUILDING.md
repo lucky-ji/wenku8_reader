@@ -136,4 +136,4 @@ Windows x86 打包时为 `build_msi.py` 添加 `--arch x86`，由 WiX 生成对�
 
 Android 四 ABI 的网络与编码依赖可使用 [原生依赖构建脚本](ANDROID_BUILD.md) 准备。选定预设后先执行 `cmake --preset <预设名>`，再执行 `cmake --build --preset <预设名>`；生成 APK 时为构建命令添加 `--target apk`，或使用 `CMakePresets.json` 中对应的 APK 构建预设。每次都应让 `ANDROID_ABI` 与依赖前缀一致。
 
-Linux x86_64、Linux ARM64 与 macOS Intel 的原生 runner、构建配置、部署、运行依赖、签名及对应源码安排见 [NATIVE_DESKTOP.md](NATIVE_DESKTOP.md)。Windows ARM64 和原生 macOS ARM64 尚无本项目可用的 Qt 5 WebEngine kit。
+Linux x86_64、Linux ARM64、macOS Intel 与 macOS Apple Silicon 的构建环境、运行依赖、打包和源码安排见 [原生桌面构建](NATIVE_DESKTOP.md)。Apple Silicon 用 `macos-arm64-qt5` 预设和系统 WKWebView。

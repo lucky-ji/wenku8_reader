@@ -51,6 +51,8 @@ Ubuntu 24.04 ARM64 使用系统 Qt 5.15.13、Qt WebEngine 5.15.16 与 Mbed TLS 2
 
 这些 OS 库没有随 Linux 程序包复制。macOS 的 SecureTransport 和系统 Iconv 由操作系统提供，不是本仓库附带的第三方二进制。
 
+macOS ARM64 构建使用 Homebrew 的 Qt 5.15.19，macOS 15 ARM64 bottle 的 SHA-256 为 `f9981c2cffae3a70a3e9c09e2b581c74566a2dd9294c6dee6e01ff6facf7935f`。Qt 上游源码的 SHA-256 为 `173c2326dae138bbb0d98921e9d911e55c00163d93a6db29f294b5e19ff306ae`。包内元数据和源码来源记录实际随包分发的 Homebrew 库、构建配方与许可。系统 WKWebView 随 macOS 更新。[Homebrew 配方](https://github.com/Homebrew/homebrew-core/blob/414c38801633336f69527ade70b6528acb9d3535/Formula/q/qt%405.rb) · [Qt 5.15.19 上游源码](https://download.qt.io/archive/qt/5.15/5.15.19/single/qt-everywhere-opensource-src-5.15.19.tar.xz)
+
 听书依赖设备系统提供的语音引擎与音色。Windows 使用 SAPI，macOS 使用系统语音；Linux 需可用的 Speech Dispatcher 服务及其语音数据，Ubuntu 系统 Qt 另需 `libqt5texttospeech5-dev`、`qtspeech5-speechd-plugin`。官方 Qt kit 需安装 `qtspeech` 模块，并部署 `texttospeech` 插件。Android 使用系统 `android.speech.tts.TextToSpeech`，需安装并启用相应语音引擎及中文音色；没有新增服务权限或下载系统音色的应用内实现。系统引擎和音色不包含在仓库、安装包或对应源码材料中，其安装与条款以系统或提供方为准。
 
 ## 许可证与分发

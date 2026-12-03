@@ -58,6 +58,7 @@ SDK 独立版本为 1.1.0，支持初始化时配置自动重试。详见 [SDK �
 | Linux x86_64 | Ubuntu 22.04 原生构建与启动检查通过 | Qt 5 WebEngine |
 | Linux ARM64 | Ubuntu 24.04 原生构建与启动检查通过 | 系统 Qt 5 WebEngine |
 | macOS Intel x86_64 | 原生构建、部署与 WebEngine 启动检查通过 | Qt 5 WebEngine |
+| macOS Apple Silicon ARM64 | 1.0.11 原生构建目标，macOS 15 或更新版本 | 系统 WKWebView |
 | 鸿蒙 PC / 手机 / 平板（ARM64） | HarmonyOS 6.0.0+，提供未签名 Release HAP | ArkWeb |
 | iOS / iPadOS（ARM64） | iOS 15.0+，提供未签名应用包 | 系统 WKWebView |
 
@@ -117,7 +118,7 @@ cmake --build build/sdk --config Release
 
 Android 的 Qt、NDK、JDK 和目标原生依赖必须匹配，四 ABI 可使用 [依赖构建脚本](docs/ANDROID_BUILD.md) 分别准备。Linux/macOS 的原生构建与部署见 [原生桌面指南](docs/NATIVE_DESKTOP.md)。完整配置、APK 生成与打包说明见 [构建指南](docs/BUILDING.md)。
 
-Linux 包依赖对应 Ubuntu 的系统运行库，不能视为所有发行版通用包；macOS 包使用本机完整性签名，尚未进行 Apple 公证。原生 Windows ARM64 与 macOS ARM64 缺少本项目可用的 Qt 5 WebEngine kit。构建和启动检查不代替真实设备、账号及源站环境的业务测试。
+Linux 包依赖对应 Ubuntu 的系统运行库。macOS 包使用 ad-hoc 签名，Apple Silicon 包包含原生 Qt 5 运行库。启动检查与真实账号的登录验收分别进行。
 
 ## 反馈与后续计划
 

@@ -1,6 +1,6 @@
 {
   "name": "libwenku8_bridge.so",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Wenku8 C++ SDK bridge",
   "types": "./index.d.ts"
 }
