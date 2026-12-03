@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Audit the deployed macOS bundle before its final integrity signature."""
+import hashlib
 import json
 from pathlib import Path
 import plistlib
@@ -7,6 +8,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
+import urllib.request
 
 
 def command(*vArgs):
@@ -81,6 +85,55 @@ def runtimePaths(vCommands, pBinary, pExecutable, pApp):
     return vPaths
 
 
+def homebrewLibrary(pCellar, pFile, vCommands):
+    strUuid = next((commandField(strCommand, "uuid") for strKind, strCommand in vCommands
+                    if strKind == "LC_UUID"), "")
+    vCandidates = []
+    for pCandidate in sorted(pCellar.glob(f"*/*/lib/{pFile.name}")):
+        vSourceCommands = loadCommands(pCandidate, "arm64")
+        if strUuid and any(strKind == "LC_UUID" and commandField(strCommand, "uuid") == strUuid
+                           for strKind, strCommand in vSourceCommands):
+            vCandidates.append(pCandidate)
+    if len(vCandidates) != 1:
+        raise RuntimeError(f"Cannot identify the Homebrew source of {pFile.name}")
+    return vCandidates[0]
+
+
+def deployAdjacentLibraries(pApp, pCellar):
+    pFrameworks = pApp / "Contents/Frameworks"
+    vPending = sorted(pFrameworks.glob("*.dylib"))
+    for pFile in vPending:
+        vCommands = loadCommands(pFile, "arm64")
+        vAdjacent = []
+        for strKind, strCommand in vCommands:
+            if strKind == "LC_LOAD_DYLIB":
+                strLibrary = commandField(strCommand, "name")
+                if re.fullmatch(r"@rpath/[^/]+\.dylib", strLibrary):
+                    vAdjacent.append(strLibrary.split("/")[1])
+        if not vAdjacent:
+            continue
+        pSource = homebrewLibrary(pCellar, pFile, vCommands)
+        pKeg = pSource.parent.parent
+        bAdjacent = False
+        for strName in vAdjacent:
+            pOriginal = pSource.parent / strName
+            if not pOriginal.is_file() or not pOriginal.resolve().is_relative_to(pKeg):
+                continue
+            pTarget = pFrameworks / strName
+            if not pTarget.exists():
+                shutil.copy2(pOriginal, pTarget)
+                vPending.append(pTarget)
+            bAdjacent = True
+        vRPaths = [commandField(strCommand, "path") for strKind, strCommand in vCommands
+                   if strKind == "LC_RPATH"]
+        if bAdjacent and "@loader_path" not in vRPaths:
+            # A bottled dylib's adjacent lib directory changes when moved to Frameworks.
+            if "@loader_path/../lib" in vRPaths:
+                command("install_name_tool", "-rpath", "@loader_path/../lib", "@loader_path", str(pFile))
+            else:
+                command("install_name_tool", "-add_rpath", "@loader_path", str(pFile))
+
+
 def auditNativeArm64(pApp, pExecutable):
     vBinaries = {}
     vMin = []
@@ -116,6 +169,30 @@ def auditNativeArm64(pApp, pExecutable):
     return max(vMin, key=minimumVersion), vBinaries
 
 
+def copyUpstreamNotices(strUrl, strSha, vRequired, pOutput):
+    if not strUrl.startswith("https://") or not strSha:
+        raise RuntimeError("Missing pinned source archive for the bundled library notices")
+    oHash = hashlib.sha256()
+    with tempfile.TemporaryFile() as oSource:
+        with urllib.request.urlopen(strUrl, timeout=60) as oResponse:
+            while baBlock := oResponse.read(1024 * 1024):
+                oHash.update(baBlock)
+                oSource.write(baBlock)
+        if oHash.hexdigest() != strSha:
+            raise RuntimeError("Homebrew source archive checksum differs from its formula")
+        oSource.seek(0)
+        with tarfile.open(fileobj=oSource) as oArchive:
+            for strNotice in vRequired:
+                vMatches = [oEntry for oEntry in oArchive.getmembers()
+                            if oEntry.name.partition("/")[2] == strNotice]
+                if len(vMatches) != 1:
+                    raise RuntimeError(f"Original library notice missing from source: {strNotice}")
+                pNotice = pOutput / strNotice
+                pNotice.parent.mkdir(parents=True, exist_ok=True)
+                with oArchive.extractfile(vMatches[0]) as oInput, pNotice.open("wb") as oOutput:
+                    shutil.copyfileobj(oInput, oOutput)
+
+
 def brewRecord(pKeg, pProvenance, vFiles):
     strName = pKeg.parent.name
     pFormulaFiles = list((pKeg / ".brew").glob("*.rb"))
@@ -129,6 +206,8 @@ def brewRecord(pKeg, pProvenance, vFiles):
     strRecipe = pFormula.read_text(encoding="utf-8")
     oSourceUrl = re.search(r'^  url "([^"]+)"', strRecipe, re.M)
     oSourceSha = re.search(r'^  sha256 "([0-9a-f]{64})"', strRecipe, re.M)
+    strUrl = oSourceUrl.group(1) if oSourceUrl else ""
+    strSha = oSourceSha.group(1) if oSourceSha else ""
     vNotices = []
     vNoticeFiles = list(pKeg.iterdir()) + list((pKeg / "share/doc").rglob("*")) + list((pKeg / "share/licenses").rglob("*"))
     for pNotice in vNoticeFiles:
@@ -140,16 +219,21 @@ def brewRecord(pKeg, pProvenance, vFiles):
         pDestination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(pNotice, pDestination)
         vNotices.append(pDestination.relative_to(pProvenance).as_posix())
+    # These keg layouts do not carry the precise notices for the shared libraries.
+    vRequired = {"glib": ["LICENSES/LGPL-2.1-or-later.txt"],
+                 "gettext": ["gettext-runtime/intl/COPYING.LIB"]}.get(strName, [])
+    if vRequired:
+        pOriginals = pOutput / "upstream"
+        copyUpstreamNotices(strUrl, strSha, vRequired, pOriginals)
+        vNotices.extend((pOriginals / strNotice).relative_to(pProvenance).as_posix() for strNotice in vRequired)
     return {"formula": strName, "version": pKeg.name,
             "tapGitHead": vReceipt.get("source", {}).get("tap_git_head"),
             "formulaFile": f"{strName}/{pFormula.name}",
-            "sourceUrl": oSourceUrl.group(1) if oSourceUrl else None,
-            "sourceSha256": oSourceSha.group(1) if oSourceSha else None,
+            "sourceUrl": strUrl or None, "sourceSha256": strSha or None,
             "bundledFiles": sorted(vFiles), "licenseFiles": sorted(vNotices)}
 
 
-def recordHomebrew(pQt, pApp, vBinaries):
-    pCellar = Path(command("brew", "--cellar")).resolve()
+def recordHomebrew(pQt, pApp, pCellar, vBinaries):
     pQtKeg = pQt.resolve()
     if pQtKeg.parent != pCellar / "qt@5":
         raise RuntimeError("The macOS ARM64 packaging kit must point to the installed Homebrew qt@5")
@@ -158,17 +242,8 @@ def recordHomebrew(pQt, pApp, vBinaries):
     for pFile, vCommands in vBinaries.items():
         if pFile.parent != pFrameworks or pFile.suffix != ".dylib":
             continue
-        strUuid = next((commandField(strCommand, "uuid") for strKind, strCommand in vCommands
-                        if strKind == "LC_UUID"), "")
-        vCandidates = []
-        for pCandidate in sorted(pCellar.glob(f"*/*/lib/{pFile.name}")):
-            vSourceCommands = loadCommands(pCandidate, "arm64")
-            if strUuid and any(strKind == "LC_UUID" and commandField(strCommand, "uuid") == strUuid
-                               for strKind, strCommand in vSourceCommands):
-                vCandidates.append(pCandidate.parent.parent)
-        if len(vCandidates) != 1:
-            raise RuntimeError(f"Cannot identify the Homebrew source of {pFile.name}")
-        vBrewKegs.setdefault(vCandidates[0], []).append(pFile.name)
+        pSource = homebrewLibrary(pCellar, pFile, vCommands)
+        vBrewKegs.setdefault(pSource.parent.parent, []).append(pFile.name)
     pProvenance = pApp / "Contents/Resources/licenses/homebrew"
     return [brewRecord(pKeg, pProvenance, vBrewKegs[pKeg]) for pKeg in sorted(vBrewKegs)]
 
@@ -195,12 +270,14 @@ def main():
     if strArch == "arm64":
         if vHelpers or any(strName.startswith("QtWebEngine") for strName in vFrameworks):
             raise RuntimeError("Unexpected Qt WebEngine runtime in the native WKWebView bundle")
+        pCellar = Path(command("brew", "--cellar")).resolve()
+        deployAdjacentLibraries(pApp, pCellar)
         strMin, vBinaries = auditNativeArm64(pApp, pExecutable)
         vInfo["LSMinimumSystemVersion"] = strMin
         pInfo.write_bytes(plistlib.dumps(vInfo))
         vMetadata["webViewBackend"] = "WKWebView"
         vMetadata["qtDistribution"] = "Homebrew qt@5"
-        vMetadata["homebrewDependencies"] = recordHomebrew(pQt, pApp, vBinaries)
+        vMetadata["homebrewDependencies"] = recordHomebrew(pQt, pApp, pCellar, vBinaries)
     else:
         if not vHelpers or any(strArch not in strValue.split() for strValue in vMetadata["webEngineHelperArchitectures"]):
             raise RuntimeError("Qt WebEngine helper for Intel is missing")
