@@ -65,8 +65,12 @@ def isSystemPath(strPath):
 
 
 def resolveRelative(strPath, pBinary, pExecutable):
+    if strPath == "@executable_path":
+        return pExecutable.parent
     if strPath.startswith("@executable_path/"):
         return (pExecutable.parent / strPath[len("@executable_path/"):]).resolve()
+    if strPath == "@loader_path":
+        return pBinary.parent
     if strPath.startswith("@loader_path/"):
         return (pBinary.parent / strPath[len("@loader_path/"):]).resolve()
     return Path(strPath)
