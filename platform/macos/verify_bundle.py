@@ -138,6 +138,19 @@ def deployAdjacentLibraries(pApp, pCellar):
                 command("install_name_tool", "-add_rpath", "@loader_path", str(pFile))
 
 
+def removeHomebrewRunpaths(pApp, pBrewPrefix):
+    for pFile in sorted(pApp.rglob("*")):
+        if not isMachO(pFile):
+            continue
+        for strKind, strCommand in loadCommands(pFile, "arm64"):
+            if strKind != "LC_RPATH":
+                continue
+            strPath = commandField(strCommand, "path")
+            pPath = Path(strPath)
+            if pPath.is_absolute() and pPath.resolve().is_relative_to(pBrewPrefix):
+                command("install_name_tool", "-delete_rpath", strPath, str(pFile))
+
+
 def auditNativeArm64(pApp, pExecutable):
     vBinaries = {}
     vMin = []
@@ -276,6 +289,7 @@ def main():
             raise RuntimeError("Unexpected Qt WebEngine runtime in the native WKWebView bundle")
         pCellar = Path(command("brew", "--cellar")).resolve()
         deployAdjacentLibraries(pApp, pCellar)
+        removeHomebrewRunpaths(pApp, pCellar.parent)
         strMin, vBinaries = auditNativeArm64(pApp, pExecutable)
         vInfo["LSMinimumSystemVersion"] = strMin
         pInfo.write_bytes(plistlib.dumps(vInfo))

@@ -50,4 +50,13 @@ codesign --verify --deep --strict "$strApp"
 strVersion=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$strApp/Contents/Info.plist")
 strArchive="$strOutput/wenku8-reader-$strVersion-macos-$strArch.zip"
 ditto -c -k --sequesterRsrc --keepParent "$strApp" "$strArchive"
+if [[ "$strArch" == arm64 ]]
+then
+    strExtracted=$(mktemp -d)
+    trap 'rm -rf "$strExtracted"' EXIT
+    ditto -x -k "$strArchive" "$strExtracted"
+    codesign --verify --deep --strict "$strExtracted/轻小说文库.app"
+    env -u DYLD_LIBRARY_PATH -u DYLD_FRAMEWORK_PATH -u QT_PLUGIN_PATH \
+        -u QT_QPA_PLATFORM_PLUGIN_PATH "$strExtracted/轻小说文库.app/Contents/MacOS/wenku8_client" --version
+fi
 (cd "$strOutput" && shasum -a 256 "$(basename "$strArchive")" > SHA256SUMS.txt)

@@ -202,8 +202,13 @@ jobs:
           python3 platform/linux/collect_sources.py --metadata out/native/BUILD-METADATA.json --output out/native-provenance
       - name: Check self-contained launch on Apple Silicon
         run: |
-          strApp="$PWD/out/native/轻小说文库.app"
+          strExtracted=$(mktemp -d "$RUNNER_TEMP/wenku8-app.XXXXXX")
+          set -- "$PWD"/out/native/*-macos-arm64.zip
+          test "$#" -eq 1
+          ditto -x -k "$1" "$strExtracted"
+          strApp="$strExtracted/轻小说文库.app"
           test "$(lipo -archs "$strApp/Contents/MacOS/wenku8_client")" = arm64
+          codesign --verify --deep --strict "$strApp"
           "$strApp/Contents/MacOS/wenku8_client" > out/native/startup.log 2>&1 &
           nPid=$!
           trap 'kill "$nPid" 2>/dev/null || true' EXIT
