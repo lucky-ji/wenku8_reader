@@ -9,7 +9,7 @@
 | macOS x86_64 | macos-15-intel | 官方 Qt 5.15.2 clang_64，含 WebEngine | 系统 SecureTransport |
 | macOS ARM64 | macos-15 | Homebrew Qt 5.15.19，macOS 15 ARM64 bottle | 系统 SecureTransport |
 
-Apple Silicon 的登录窗口使用系统 WKWebView，桌面界面和阅读器使用 Qt 5。账户验证和后台下载各有网页会话通道，共享系统 WebKit 持久数据。Intel 包使用 Qt WebEngine，换用 ARM64 版本时请在「我的」重新登录一次。
+Apple Silicon 的登录窗口使用系统 WKWebView，桌面界面和阅读器使用 Qt 5。账户验证和后台下载各有网页会话通道，共享当前书源的持久登录数据。Intel 包使用 Qt WebEngine，换用 ARM64 版本时请在「我的」重新登录一次。
 
 桌面听书使用 Qt 5 `TextToSpeech` 与对应的系统引擎。官方 Qt 安装需同时选择 `qtspeech` 模块；Ubuntu ARM64 安装 `libqt5texttospeech5-dev`、`qtspeech5-speechd-plugin`，Linux 运行时需 Speech Dispatcher 及语音数据。打包会检查并复制官方 Qt 的 `texttospeech` 插件，macOS 检查 QtTextToSpeech framework 与系统语音插件；OS 服务和音色仍由系统安装，不随程序包分发。CI 的无声启动检查不能替代中文朗读、音频焦点或耳机拔出验收。
 

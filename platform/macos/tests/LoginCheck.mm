@@ -46,7 +46,8 @@ int main(int nArgumentCount, char** ppArguments)
     }
     const QUrl oOrigin(QString::fromLocal8Bit(ppArguments[1]));
     const QString strMode = QString::fromLatin1(ppArguments[2]);
-    if (strMode != "login" && strMode != "restore" && strMode != "reset")
+    const bool bBackground = strMode == "restore" || strMode == "restore-empty";
+    if (strMode != "login" && strMode != "reset" && !bBackground)
     {
         return 2;
     }
@@ -97,7 +98,7 @@ int main(int nArgumentCount, char** ppArguments)
                         completionHandler:nil];
             return;
         }
-        if (strMode == "restore" && pHost->visible())
+        if (bBackground && pHost->visible())
         {
             fail("Background verification opened the login dialog");
             return;
@@ -116,7 +117,7 @@ int main(int nArgumentCount, char** ppArguments)
                 TransferOptions oLimits;
                 oLimits.m_oTimeout = std::chrono::seconds(15);
                 oLimits.m_nMaxResponseBytes = 1024;
-                const int nExpected = strMode == "reset" ? 401 : 200;
+                const int nExpected = strMode == "login" || strMode == "restore" ? 200 : 401;
                 const auto oMain = pMain->perform(oRequest, oLimits);
                 const auto oDownload = pDownload->perform(oRequest, oLimits);
                 return oMain.m_nStatus == nExpected && oDownload.m_nStatus == nExpected &&
@@ -131,7 +132,7 @@ int main(int nArgumentCount, char** ppArguments)
     });
     QTimer::singleShot(0, &oApp, [&]
     {
-        if (strMode == "restore")
+        if (bBackground)
         {
             pHost->openLogin();
         }

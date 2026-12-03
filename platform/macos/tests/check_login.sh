@@ -54,7 +54,9 @@ do
 done
 strOrigin="https://127.0.0.1:$(cat "$strTemp/port")"
 curl --fail --silent --show-error --cacert "$strTemp/ca.pem" "$strOrigin/login.php" >/dev/null
-for strMode in login restore reset
-do
-    "$strTest" "$strOrigin" "$strMode" "$strTemp/profile"
-done
+"$strTest" "$strOrigin" login "$strTemp/profile"
+"$strTest" "$strOrigin" restore-empty "$strTemp/other-profile"
+"$strTest" "$strOrigin" login "$strTemp/other-profile"
+"$strTest" "$strOrigin" reset "$strTemp/other-profile"
+"$strTest" "$strOrigin" restore "$strTemp/profile"
+"$strTest" "$strOrigin" reset "$strTemp/profile"

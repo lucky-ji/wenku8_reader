@@ -16,9 +16,13 @@
 #if defined(Q_OS_IOS)
 #import <UIKit/UIKit.h>
 #else
+#include <QCryptographicHash>
 #include <QDialog>
+#include <QDir>
+#include <QFileInfo>
 #include <QLabel>
 #include <QProgressBar>
+#include <QUuid>
 #include <QVBoxLayout>
 #import <AppKit/AppKit.h>
 #endif
@@ -443,6 +447,34 @@ namespace Wenku8::Reader
                                     blue:oColor.blueF() alpha:oColor.alphaF()];
         }
 #else
+        WKWebsiteDataStore* profileStore(const QUrl& oOrigin, const QString& strStorage)
+        {
+            if (strStorage.isEmpty())
+            {
+                return WKWebsiteDataStore.nonPersistentDataStore;
+            }
+
+            auto oProfileOrigin = oOrigin;
+            if (oProfileOrigin.port() == 443)
+            {
+                oProfileOrigin.setPort(-1);
+            }
+            QCryptographicHash oHash(QCryptographicHash::Sha256);
+            oHash.addData(QByteArrayLiteral("Wenku8Reader macOS login profile"));
+            oHash.addData("\0", 1);
+            oHash.addData(oProfileOrigin.toEncoded(QUrl::RemovePath | QUrl::RemoveQuery |
+                                                   QUrl::RemoveFragment));
+            oHash.addData("\0", 1);
+            oHash.addData(QDir::cleanPath(QFileInfo(strStorage).absoluteFilePath()).toUtf8());
+            auto baIdentifier = oHash.result().left(16);
+            // Version 8 UUID derived from the profile key. WebKit manages its on-disk data.
+            baIdentifier[6] = char((quint8(baIdentifier.at(6)) & 0x0f) | 0x80);
+            baIdentifier[8] = char((quint8(baIdentifier.at(8)) & 0x3f) | 0x80);
+            const auto strIdentifier = QUuid::fromRfc4122(baIdentifier).toString(QUuid::WithoutBraces);
+            NSUUID* pIdentifier = [[NSUUID alloc] initWithUUIDString:strIdentifier.toNSString()];
+            return [WKWebsiteDataStore dataStoreForIdentifier:pIdentifier];
+        }
+
         NSView* nativeView(QWidget* pWidget)
         {
             return pWidget ? (__bridge NSView*)reinterpret_cast<void*>(pWidget->winId()) : nil;
@@ -469,7 +501,7 @@ namespace Wenku8::Reader
             QPointer<QWidget> m_pOwner;
             std::shared_ptr<BrowserLane> m_pMain;
             std::shared_ptr<BrowserLane> m_pDownload;
-            WKWebsiteDataStore* m_pStore = WKWebsiteDataStore.defaultDataStore;
+            WKWebsiteDataStore* m_pStore = nil;
             Wenku8AppleBrowserDelegate* m_pDelegate = [[Wenku8AppleBrowserDelegate alloc] init];
             WKUserScript* m_pNavigationScript = nil;
             WKWebView* m_pLoginView = nil;
@@ -914,12 +946,18 @@ namespace Wenku8::Reader
             }
 
           public:
-            AppleLoginHost(QWidget* pOwner, const QUrl& oOrigin) : m_pOwner(pOwner)
+            AppleLoginHost(QWidget* pOwner, const QUrl& oOrigin, const QString& strStorage) : m_pOwner(pOwner)
 #if !defined(Q_OS_IOS)
                 , m_oLogin(pOwner)
 #endif
             {
                 MobileBrowserProtocol::validateOrigin(oOrigin);
+#if defined(Q_OS_IOS)
+                Q_UNUSED(strStorage);
+                m_pStore = WKWebsiteDataStore.defaultDataStore;
+#else
+                m_pStore = profileStore(oOrigin, strStorage);
+#endif
                 initAppleLoginResources();
 
                 auto strFetch = readScript("mobile_fetch.js");
@@ -1108,8 +1146,8 @@ namespace Wenku8::Reader
         };
     }
 
-    std::unique_ptr<LoginHost> makeLoginHost(QWidget* pOwner, const QUrl& oOrigin, const QString&)
+    std::unique_ptr<LoginHost> makeLoginHost(QWidget* pOwner, const QUrl& oOrigin, const QString& strStorage)
     {
-        return std::make_unique<AppleLoginHost>(pOwner, oOrigin);
+        return std::make_unique<AppleLoginHost>(pOwner, oOrigin, strStorage);
     }
 } // namespace Wenku8::Reader
