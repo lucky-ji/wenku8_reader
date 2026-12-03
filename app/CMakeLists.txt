@@ -2,7 +2,7 @@
 if(ANDROID)
     set(QT_ANDROID_APPLICATION_BINARY wenku8_client)
     set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../platform/android")
-    set(ANDROID_VERSION_CODE 15)
+    set(ANDROID_VERSION_CODE 16)
     set(ANDROID_VERSION_NAME "${PROJECT_VERSION}")
 endif()
 
@@ -121,4 +121,17 @@ install(TARGETS wenku8_client
 
 if(WIN32)
     target_sources(wenku8_client PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../platform/windows/app.rc")
+endif()
+
+if(bMacArm64WebKit)
+    option(WENKU8_BUILD_MACOS_WEBKIT_TEST "Build the native WKWebView integration test" OFF)
+    if(WENKU8_BUILD_MACOS_WEBKIT_TEST)
+        set(strCheck "${CMAKE_CURRENT_SOURCE_DIR}/../platform/macos/tests/LoginCheck.mm")
+        add_executable(wenku8_webkit_check MACOSX_BUNDLE "${strCheck}")
+        target_link_libraries(wenku8_webkit_check PRIVATE reader_platform Qt5::Concurrent)
+        target_compile_options(wenku8_webkit_check PRIVATE -fobjc-arc)
+        set_target_properties(wenku8_webkit_check PROPERTIES
+            OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON
+            MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.lucky-ji.wenku8-reader.webkit-check")
+    endif()
 endif()

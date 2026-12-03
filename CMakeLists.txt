@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 cmake_minimum_required(VERSION 3.24)
-project(Wenku8Reader VERSION 1.0.10 LANGUAGES C CXX)
+project(Wenku8Reader VERSION 1.0.11 LANGUAGES C CXX)
 
 option(WENKU8_BUILD_CLIENT "Build the Qt 5 reader application" OFF)
 add_subdirectory(sdk)
 if(WENKU8_BUILD_CLIENT)
-    if(IOS)
+    if(APPLE AND NOT IOS AND
+       (CMAKE_OSX_ARCHITECTURES STREQUAL "arm64" OR
+        (NOT CMAKE_OSX_ARCHITECTURES AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")))
+        set(bMacArm64WebKit ON)
+    endif()
+    if(IOS OR bMacArm64WebKit)
         enable_language(OBJCXX)
     endif()
     add_subdirectory(app)

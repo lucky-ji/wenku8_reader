@@ -33,21 +33,35 @@ def main():
                 pDestination = pOutput / "licenses/system" / (strPackage.replace(":", "-") + ".copyright")
                 pDestination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(pCopyright, pDestination)
-    strQtProvenance = (
-        "Qt is provided by Ubuntu, is not redistributed in this binary, and is recorded by exact package/source version in metadata.\n"
-        if oArguments.system_qt else
-        "Qt official 5.15.2 prebuilt kit. Match the unmodified Qt 5.15.2 source modules when assembling the release source package.\n"
-        "Upstream complete source: https://download.qt.io/archive/qt/5.15/5.15.2/single/qt-everywhere-src-5.15.2.tar.xz\n"
-        "SHA-256: 3a530d1b243b5dec00bc54937455471aaa3e56849d2593edb8ded07228202240\n"
-    )
+    if vMetadata.get("qtDistribution") == "Homebrew qt@5":
+        pBundleResources = oArguments.metadata.parent / "轻小说文库.app/Contents/Resources"
+        shutil.copytree(pBundleResources / "licenses/homebrew", pOutput / "homebrew")
+        vSources = ["Qt 5 and bundled libraries are sourced from the installed Homebrew ARM64 kegs.\n",
+                    "BUILD-METADATA.json records their formula revisions and the files included in the app.\n"]
+        for vSource in vMetadata["homebrewDependencies"]:
+            vSources.append(f"{vSource['formula']} {vSource['version']}: homebrew/{vSource['formulaFile']}\n")
+            if vSource["sourceUrl"]:
+                vSources.append(f"Source: {vSource['sourceUrl']}\n")
+            if vSource["sourceSha256"]:
+                vSources.append(f"SHA-256: {vSource['sourceSha256']}\n")
+        strQtProvenance = "".join(vSources)
+    elif oArguments.system_qt:
+        strQtProvenance = (
+            "Qt is provided by Ubuntu, is not redistributed in this binary, and is recorded by exact package/source version in metadata.\n"
+        )
+    else:
+        strQtProvenance = (
+            "Qt official 5.15.2 prebuilt kit. Match the unmodified Qt 5.15.2 source modules when assembling the release source package.\n"
+            "Upstream complete source: https://download.qt.io/archive/qt/5.15/5.15.2/single/qt-everywhere-src-5.15.2.tar.xz\n"
+            "SHA-256: 3a530d1b243b5dec00bc54937455471aaa3e56849d2593edb8ded07228202240\n"
+        )
     (pOutput / "SOURCE-PROVENANCE.txt").write_text(
         "轻小说文库 " + str(vMetadata["version"]) + " native build provenance\n\n" + strQtProvenance
         + "Project commit and tree hashes are recorded in BUILD-METADATA.json; project.tar.gz is the exact git tree.\n"
         "Bundled curl, libxml2 and TinyXML-2 sources are inside project.tar.gz.\n"
         "Linux TLS uses OS-provided Mbed TLS (GPL-2.0-or-later option), not OpenSSL. OS libraries are not bundled.\n"
         "macOS TLS uses the system SecureTransport framework.\n"
-        "For official Qt kits, release assembly must add matching Qt sources and all original notices before publishing.\n"
-        "This artifact records provenance; it does not claim to be a complete Qt source distribution by itself.\n",
+        "Use the recorded matching Qt sources and all original notices for distribution.\n",
         encoding="utf-8",
     )
     vHashes = [hashlib.sha256(pFile.read_bytes()).hexdigest() + "  " + pFile.relative_to(pOutput).as_posix() for pFile in sorted(pOutput.rglob("*")) if pFile.is_file()]

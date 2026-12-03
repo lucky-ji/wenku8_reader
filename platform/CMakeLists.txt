@@ -20,23 +20,28 @@ if(ANDROID)
     target_sources(wenku8_reader PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/android/nativebridge/AndroidAssetTransport.cpp")
     target_link_libraries(wenku8_reader PRIVATE Qt5::AndroidExtras)
     target_compile_definitions(wenku8_reader PRIVATE WENKU8_ANDROID_ASSET_TLS)
-elseif(IOS)
+elseif(IOS OR bMacArm64WebKit)
     find_package(Qt5 5.15 REQUIRED COMPONENTS TextToSpeech)
     find_library(strFoundationFramework Foundation REQUIRED)
-    find_library(strUIKitFramework UIKit REQUIRED)
     find_library(strWebKitFramework WebKit REQUIRED)
+    if(IOS)
+        find_library(strAppleUiFramework UIKit REQUIRED)
+        target_sources(reader_platform PRIVATE ios/IosExportDocument.mm)
+        set_source_files_properties(ios/IosExportDocument.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    else()
+        find_library(strAppleUiFramework AppKit REQUIRED)
+    endif()
     target_sources(reader_platform PRIVATE
-        ios/IosLoginHost.mm
-        ios/IosExportDocument.mm
+        apple/AppleLoginHost.mm
         android/nativebridge/MobileBrowserProtocol.cpp android/nativebridge/MobileBrowserProtocol.h
         desktop/ExportDestination.cpp
         desktop/QtSpeechEngine.cpp
     )
-    set_source_files_properties(ios/IosLoginHost.mm ios/IosExportDocument.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    set_source_files_properties(apple/AppleLoginHost.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     set_target_properties(reader_platform PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
     target_link_libraries(reader_platform
         PUBLIC Qt5::TextToSpeech
-        PRIVATE "${strFoundationFramework}" "${strUIKitFramework}" "${strWebKitFramework}"
+        PRIVATE "${strFoundationFramework}" "${strAppleUiFramework}" "${strWebKitFramework}"
     )
 else()
     find_package(Qt5 5.15 REQUIRED COMPONENTS WebEngineWidgets TextToSpeech)
