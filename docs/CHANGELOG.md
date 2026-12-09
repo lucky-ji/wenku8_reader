@@ -1,6 +1,6 @@
 # 更新日志
 
-## 1.0.11 · 开发中
+## 1.0.11 · 2026-12-09
 
 - 增加 macOS Apple Silicon ARM64 原生构建，支持 macOS 15 及以上，使用 Qt 5 界面和系统 WKWebView 登录。
 

@@ -4,7 +4,7 @@
 
 基于 C++17 与 Qt 5 的 Wenku8 阅读客户端，提供独立的纯 C++ SDK。
 
-[![Version](https://img.shields.io/badge/version-1.0.10-315b46)](docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.11-315b46)](docs/CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 [![Qt](https://img.shields.io/badge/Qt-5.15-41cd52)](https://doc.qt.io/archives/qt-5.15/)
 
@@ -58,7 +58,7 @@ SDK 独立版本为 1.1.0，支持初始化时配置自动重试。详见 [SDK �
 | Linux x86_64 | Ubuntu 22.04 原生构建与启动检查通过 | Qt 5 WebEngine |
 | Linux ARM64 | Ubuntu 24.04 原生构建与启动检查通过 | 系统 Qt 5 WebEngine |
 | macOS Intel x86_64 | 原生构建、部署与 WebEngine 启动检查通过 | Qt 5 WebEngine |
-| macOS Apple Silicon ARM64 | 1.0.11 原生构建目标，macOS 15 或更新版本 | 系统 WKWebView |
+| macOS Apple Silicon ARM64 | 原生构建、解压启动与本机 HTTPS 会话测试通过，支持 macOS 15 及以上 | 系统 WKWebView |
 | 鸿蒙 PC / 手机 / 平板（ARM64） | HarmonyOS 6.0.0+，提供未签名 Release HAP | ArkWeb |
 | iOS / iPadOS（ARM64） | iOS 15.0+，提供未签名应用包 | 系统 WKWebView |
 
@@ -95,7 +95,7 @@ git clone https://github.com/lucky-ji/wenku8_reader.git
 cd wenku8_reader
 ```
 
-默认获取 `main` 分支。可执行 `git switch --detach v1.0.10` 获取正式版本代码。最新环境与构建说明见主仓库的 [构建指南](https://github.com/lucky-ji/wenku8_reader/blob/main/docs/BUILDING.md)。
+默认获取 `main` 分支。可执行 `git switch --detach v1.0.11` 获取正式版本代码。最新环境与构建说明见主仓库的 [构建指南](https://github.com/lucky-ji/wenku8_reader/blob/main/docs/BUILDING.md)。
 
 需要 CMake 3.24+、支持 C++17 的编译器。客户端仅使用 Qt 5.15；Qt、Visual Studio、Android SDK/NDK 和 JDK 均由开发者自行安装，不包含在源码仓库中。
 
