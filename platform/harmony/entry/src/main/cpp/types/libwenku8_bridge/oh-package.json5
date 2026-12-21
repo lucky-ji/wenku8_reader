@@ -1,6 +1,7 @@
 {
   "name": "libwenku8_bridge.so",
-  "version": "1.0.11",
+  "version": "1.0.12",
+  "license": "LicenseRef-MITNC-1.0",
   "description": "Wenku8 C++ SDK bridge",
   "types": "./index.d.ts"
 }

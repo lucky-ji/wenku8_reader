@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Audit the deployed macOS bundle before its final integrity signature."""
 import hashlib
 import json

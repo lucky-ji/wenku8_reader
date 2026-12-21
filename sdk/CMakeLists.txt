@@ -1,7 +1,7 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 cmake_minimum_required(VERSION 3.24)
 
-project(Wenku8Sdk VERSION 1.1.0 LANGUAGES C CXX)
+project(Wenku8Sdk VERSION 1.1.1 LANGUAGES C CXX)
 
 include(GNUInstallDirs)
 
@@ -117,6 +117,7 @@ else()
     target_compile_options(Wenku8Sdk PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/wenku8-sdk)
 install(TARGETS Wenku8Sdk
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

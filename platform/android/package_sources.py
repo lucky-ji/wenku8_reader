@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the Android corresponding source archive with the shared release packager."""
 from pathlib import Path
 import sys

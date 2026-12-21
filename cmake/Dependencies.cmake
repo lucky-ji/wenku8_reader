@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 include_guard(GLOBAL)
 get_filename_component(strDependencyRoot "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 if(WIN32 OR IOS)

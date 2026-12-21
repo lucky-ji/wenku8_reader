@@ -1,16 +1,18 @@
-轻小说文库 · 开源许可
+轻小说文库 · 软件许可
 
-本应用及其 C++ SDK 采用 GNU General Public License version 2 only（GPL-2.0-only）。许可证全文见 REFERENCE-GPL-2.0.txt。
+轻小说文库与 C++ SDK 的自有代码、文档及资源采用 MIT + NO CLAUDE（MITNC-1.0）。第 2 条排除 Anthropic 及协议定义的其他主体。完整条款见「软件许可」中的「轻小说文库与 C++ SDK」。
+
+Qt 及其适用模块采用 LGPL v3。许可正文和引用的 GPL v3 全文可在「软件许可」中查看。允许修改、替换和重新链接 LGPL 库，并为调试这些修改而对组合程序进行逆向工程。源码、重链接与安装说明见主仓库 THIRD_PARTY_NOTICES.md。
 
 本应用使用下列开源组件。各组件的原始版权、许可证及第三方声明保持有效，不因本应用的许可而被替换。
 
-• Qt 5.15.2：采用 GPL-2.0 许可选项。包含 Core、Gui、Widgets、Svg、Concurrent、图片格式插件及相应平台插件。完整许可见 Qt-5.15.2-GPL-2.0.txt；Qt 内置第三方组件声明见 Qt-bundled-notices.txt 及对应源码。
+• Qt 5.15.2：采用 LGPL-3.0 许可选项。包含 Core、Gui、Widgets、Svg、Concurrent、图片格式插件及相应平台插件。完整许可见 Qt-5.15.2-LGPL-3.0.txt；Qt 内置第三方组件声明见 Qt-bundled-notices.txt 及对应源码。
 • curl 8.0.1：curl license，见 curl-8.0.1.txt。
 • libxml2 2.15.4：MIT 及源文件内的补充声明，见 libxml2-2.15.4.txt。
 • TinyXML-2 10.0.0：zlib license，见 tinyxml2.txt 及对应源码中的 LICENSE.txt。
-• Qt 5.15.2 AndroidExtras：采用 GPL-2.0 许可选项。
+• Qt 5.15.2 AndroidExtras：采用 LGPL-3.0 许可选项。
 • GNU libiconv 1.17 / libcharset：LGPL-2.1-or-later，见 libiconv-1.17.txt。
-• Mbed TLS 3.6.5：采用 GPL-2.0-or-later 许可分支，见 mbedtls-3.6.5.txt；其内置第三方声明保留在对应源码中。
+• Mbed TLS 3.6.5：采用 Apache-2.0 许可选项，见 mbedtls-3.6.5.txt；其内置第三方声明保留在对应源码中。
 • LLVM libc++ 9.0.1 filesystem：Apache-2.0 WITH LLVM-exception，见 llvm-libcxx.txt。
 
 Android 系统 WebView 由操作系统提供，不随本应用分发。

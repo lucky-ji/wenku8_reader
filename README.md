@@ -4,13 +4,13 @@
 
 基于 C++17 与 Qt 5 的 Wenku8 阅读客户端，提供独立的纯 C++ SDK。
 
-[![Version](https://img.shields.io/badge/version-1.0.11-315b46)](docs/CHANGELOG.md)
-[![License](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.0.12-315b46)](docs/CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-MITNC--1.0-red)](LICENSE)
 [![Qt](https://img.shields.io/badge/Qt-5.15-41cd52)](https://doc.qt.io/archives/qt-5.15/)
 
-[下载与发布](https://github.com/lucky-ji/wenku8_reader/releases) · [构建指南](docs/BUILDING.md) · [SDK 架构](docs/ARCHITECTURE.md) · [更新日志](docs/CHANGELOG.md) · [开源许可](THIRD_PARTY_NOTICES.md)
+[下载与发布](https://github.com/lucky-ji/wenku8_reader/releases) · [构建指南](docs/BUILDING.md) · [SDK 架构](docs/ARCHITECTURE.md) · [更新日志](docs/CHANGELOG.md) · [软件许可](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
-SDK 独立版本为 1.1.0，支持初始化时配置自动重试。详见 [SDK 使用说明](sdk/README.md)。
+SDK 独立版本为 1.1.1，支持初始化时配置自动重试。详见 [SDK 使用说明](sdk/README.md)。
 
 ## 功能
 
@@ -26,7 +26,7 @@ SDK 独立版本为 1.1.0，支持初始化时配置自动重试。详见 [SDK �
 - 系统字体、正文粗体、即时排版预览，以及可选舒适宽度或全宽阅读。
 - 连续切章保留菜单状态，移动端可选阅读常亮，书签支持直达、管理与删除撤销。
 - 后台下载缓存与离线阅读。未登录时也能从「下载缓存」打开已下载的小说。支持小说导出、下载进度、暂停与断点恢复。
-- 封面缓存、网络失败重试与保留已有内容，应用内提供开源地址与意见反馈入口。
+- 封面缓存、网络失败重试与保留已有内容，应用内提供源码地址与意见反馈入口。
 - 在「我的」检查 GitHub 正式版本，发现新版时可打开对应发布页。
 - 明亮、暗色、护眼三种外观，桌面与触屏分别适配。
 
@@ -95,7 +95,7 @@ git clone https://github.com/lucky-ji/wenku8_reader.git
 cd wenku8_reader
 ```
 
-默认获取 `main` 分支。可执行 `git switch --detach v1.0.11` 获取正式版本代码。最新环境与构建说明见主仓库的 [构建指南](https://github.com/lucky-ji/wenku8_reader/blob/main/docs/BUILDING.md)。
+默认获取 `main` 分支。可执行 `git switch --detach v1.0.12` 获取正式版本代码。最新环境与构建说明见主仓库的 [构建指南](https://github.com/lucky-ji/wenku8_reader/blob/main/docs/BUILDING.md)。
 
 需要 CMake 3.24+、支持 C++17 的编译器。客户端仅使用 Qt 5.15；Qt、Visual Studio、Android SDK/NDK 和 JDK 均由开发者自行安装，不包含在源码仓库中。
 
@@ -122,7 +122,7 @@ Linux 包依赖对应 Ubuntu 的系统运行库。macOS 包使用 ad-hoc 签名�
 
 ## 反馈与后续计划
 
-问题和建议请通过 [GitHub Issues](https://github.com/lucky-ji/wenku8_reader/issues/new) 提交。应用内「我的」、桌面端「帮助」菜单和「版本说明」也提供意见反馈及开源项目入口。
+问题和建议请通过 [GitHub Issues](https://github.com/lucky-ji/wenku8_reader/issues/new) 提交。应用内「我的」、桌面端「帮助」菜单和「版本说明」也提供意见反馈及项目源码入口。
 
 - **1.0.x**：持续优化阅读体验、触控交互、下载和离线使用，以及跨平台稳定性。
 - **1.1.0 计划**：增加本地文件阅读，让用户可以打开自己保存的电子书。
@@ -132,7 +132,11 @@ Linux 包依赖对应 Ubuntu 的系统运行库。macOS 包使用 ad-hoc 签名�
 
 ## 许可与致谢
 
-本应用与 SDK 按 [GPL-2.0-only](LICENSE) 分发。第三方组件保留各自版权和许可证；详细来源、适用平台及对应源码安排见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+从客户端 1.0.12 和 SDK 1.1.1 起，自有代码、文档与资源采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。这是源码可用许可，SPDX 自定义标识为 `LicenseRef-MITNC-1.0`。
+
+第 2 条排除 Anthropic、其关联方、代表其行事的人员及为其利益运行的 Claude 等系统。其他用户可按条款使用、修改、再分发和销售本项目。独立用户可为自己的目的选择工具。再分发时请保留版权与授权声明及第 2 条。完整条款见 [LICENSE](LICENSE)。
+
+此前按 GPL-2.0-only 发布的版本继续适用原许可。第三方组件保留各自版权和许可证；详细来源、适用平台及对应源码安排见 [第三方声明](THIRD_PARTY_NOTICES.md)。
 
 协议研究参考 [MewX/light-novel-library_Wenku8_Android](https://github.com/MewX/light-novel-library_Wenku8_Android) 及其 [项目主页](https://wenku8.mewx.org/)。本项目是独立客户端，与 Wenku8 网站及参考项目无隶属关系。小说内容的权利归各自权利人，源码与安装包不包含小说、个人书架或账号数据。
 

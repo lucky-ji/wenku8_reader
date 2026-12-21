@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 (()=>{
  if(location.origin!==ORIGIN)return false;
  if(window.__wenku8RememberLogin)return true;window.__wenku8RememberLogin=true;

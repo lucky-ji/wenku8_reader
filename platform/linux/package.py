@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Package a native Linux Qt 5 client, retaining OS libraries as runtime dependencies."""
 import argparse
 import hashlib
@@ -108,7 +108,7 @@ def main():
         "qtDistribution": "Ubuntu system Qt" if oArguments.system_qt else "Qt official 5.15.2 prebuilt",
         "systemRuntimePackages": vPackages,
         "bundledQtLibraries": sorted(pFile.name for pFile in (pBundle / "lib").glob("libQt5*")),
-        "curlTlsBackend": "Mbed TLS (GPL-2.0-or-later option)",
+        "curlTlsBackend": "Mbed TLS (Apache-2.0 option)",
     }
     (pBundle / "BUILD-METADATA.json").write_text(json.dumps(vMetadata, indent=2) + "\n", encoding="utf-8")
     (pOutput / "BUILD-METADATA.json").write_text(json.dumps(vMetadata, indent=2) + "\n", encoding="utf-8")

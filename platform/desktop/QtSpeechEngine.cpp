@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "SpeechEngine.h"
 #include <QPointer>
 #include <QScopedValueRollback>
@@ -15,7 +15,7 @@ namespace Wenku8::Reader
 {
     namespace
     {
-        // Qt 5 TextToSpeech is used under its GPL-2.0-or-later option. Deploy its
+        // Qt 5 TextToSpeech is used under its LGPL-3.0 option. Deploy its
         // system plugin (SAPI / macOS / speech-dispatcher), not a cloud speech SDK.
         class QtSpeechEngine final : public SpeechEngine
         {

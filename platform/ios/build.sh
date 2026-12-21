@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
 
 strRoot=$(cd "$(dirname "$0")/../.." && pwd)

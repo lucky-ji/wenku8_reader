@@ -1,5 +1,6 @@
 {
   "modelVersion": "5.0.0",
+  "license": "LicenseRef-MITNC-1.0",
   "description": "轻小说文库",
   "dependencies": {}
 }

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "Wenku8Catalog.h"
 #include "tinyxml2.h"
 #include <libxml/uri.h>

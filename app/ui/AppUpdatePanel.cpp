@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "AppUpdatePanel.h"
 #include "AppInfo.h"
 #include "AppUpdateCheck.h"

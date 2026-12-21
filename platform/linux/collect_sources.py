@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Record the exact native source tree and dependency provenance for release assembly."""
 import argparse
 import hashlib
@@ -59,7 +59,7 @@ def main():
         "轻小说文库 " + str(vMetadata["version"]) + " native build provenance\n\n" + strQtProvenance
         + "Project commit and tree hashes are recorded in BUILD-METADATA.json; project.tar.gz is the exact git tree.\n"
         "Bundled curl, libxml2 and TinyXML-2 sources are inside project.tar.gz.\n"
-        "Linux TLS uses OS-provided Mbed TLS (GPL-2.0-or-later option), not OpenSSL. OS libraries are not bundled.\n"
+        "Linux TLS uses OS-provided Mbed TLS (Apache-2.0 option), not OpenSSL. OS libraries are not bundled.\n"
         "macOS TLS uses the system SecureTransport framework.\n"
         "Use the recorded matching Qt sources and all original notices for distribution.\n",
         encoding="utf-8",

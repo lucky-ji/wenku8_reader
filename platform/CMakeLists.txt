@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set(strAppResources "${CMAKE_CURRENT_SOURCE_DIR}/../app/resources")
 add_library(reader_platform STATIC LoginHost.h ExportDestination.h SpeechEngine.h "${strAppResources}/mobile_browser.qrc")
 target_include_directories(reader_platform PUBLIC

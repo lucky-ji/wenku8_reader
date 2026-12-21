@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Independently implemented website adapter. Wire/page references: THIRD_PARTY_NOTICES.md.
 #include "WebBackend.h"
 #include <libxml/HTMLparser.h>

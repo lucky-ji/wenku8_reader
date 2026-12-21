@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "AppInfo.h"
 #include "Wenku8Sdk.h"
 #include <QFile>
@@ -54,7 +54,7 @@ namespace Wenku8::Reader
                        "用于浏览和阅读轻小说，提供书架、小说发现、阅读历史、书签、下载缓存与下载到本地，支持明"
                        "亮、暗色和护眼外观。</p>"
                        "<p>前台听书使用设备系统语音与音色，进入后台自动暂停；联网音色需单独允许。</p>"
-                       "<p><b>开源项目</b><br/><a href=\"%2\">"
+                       "<p><b>项目源码</b><br/><a href=\"%2\">"
                        "github.com/lucky-ji/wenku8_reader</a></p>"
                        "<p><a href=\"%3\">意见反馈 · GitHub Issues</a></p>"
                        "<p>反馈链接会在系统浏览器中打开，由你自行填写和提交问题或建议。</p>"
@@ -96,25 +96,28 @@ namespace Wenku8::Reader
     QVector<LicenseEntry> applicationLicenses()
     {
         QVector<LicenseEntry> vItems = {
-            {"轻小说文库", "GPL-2.0-only", "REFERENCE-GPL-2.0.txt"},
-            {"Qt 5", "GPL-2.0 许可选项", "Qt-5.15.2-GPL-2.0.txt"},
+            {"轻小说文库与 C++ SDK", "MIT + NO CLAUDE（MITNC-1.0）", "LICENSE"},
+#ifdef Q_OS_ANDROID
+            {"Qt 5", "LGPL-3.0", "Qt-5.15.2-LGPL-3.0.txt"},
+#else
+            {"Qt 5 与 Qt Speech", "LGPL-3.0", "Qt-5.15.2-LGPL-3.0.txt"},
+#endif
+            {"LGPL-3.0 引用的许可正文", "GPL-3.0", "Qt-5.15.2-GPL-3.0.txt"},
             {"Qt 内置第三方组件", "原始版权与许可证", "Qt-bundled-notices.txt"},
             {"curl", "curl license", "curl-8.0.1.txt"},
             {"libxml2", "MIT 与补充声明", "libxml2-2.15.4.txt"},
             {"TinyXML-2", "zlib license", "tinyxml2.txt"}};
 #ifdef Q_OS_ANDROID
         vItems.append({"GNU libiconv / libcharset", "LGPL-2.1-or-later", "libiconv-1.17.txt"});
-        vItems.append({"Mbed TLS", "GPL-2.0-or-later 许可选项", "mbedtls-3.6.5.txt"});
+        vItems.append({"Mbed TLS", "Apache-2.0 许可选项", "mbedtls-3.6.5.txt"});
         vItems.append(
             {"LLVM libc++ filesystem", "Apache-2.0 WITH LLVM-exception", "llvm-libcxx.txt"});
-#elif defined(Q_OS_IOS)
-        vItems.append({"Qt Speech（系统听书）", "GPL-2.0-or-later 许可选项", "Qt-Speech-5.15.2-GPL-2.0.txt"});
-#else
-        vItems.append({"Qt Speech（桌面听书）", "GPL-2.0-or-later 许可选项", "Qt-Speech-5.15.2-GPL-2.0.txt"});
+#elif !defined(Q_OS_IOS) && !(defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64))
         vItems.append({"Qt WebEngine / Chromium", "原始版权与许可证", "Qt-5.15.2-Chromium.txt"});
         vItems.append({"OpenSSL（Qt 组件依赖）", "OpenSSL / SSLeay license", "OpenSSL-1.1.1t.txt"});
         vItems.append({"zlib（Qt 组件依赖）", "zlib license", "zlib-1.2.13.txt"});
 #endif
+        vItems.append({"MewX Wenku8 Android（协议参考）", "GPL-2.0", "REFERENCE-GPL-2.0.txt"});
         return vItems;
     }
 } // namespace Wenku8::Reader

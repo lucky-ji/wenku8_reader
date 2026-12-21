@@ -4,8 +4,8 @@
 
 | 目标 | 原生 runner | Qt 来源 | SDK TLS |
 | --- | --- | --- | --- |
-| Linux x86_64 | Ubuntu 22.04 | 官方 Qt 5.15.2 gcc_64，含 WebEngine | OS Mbed TLS，选择 GPL-2.0-or-later 选项 |
-| Linux ARM64 | Ubuntu 24.04 ARM64 | Ubuntu 实际提供的 Qt 5/WebEngine 包，准确版本写入 metadata | OS Mbed TLS，选择 GPL-2.0-or-later 选项 |
+| Linux x86_64 | Ubuntu 22.04 | 官方 Qt 5.15.2 gcc_64，含 WebEngine | OS Mbed TLS，选择 Apache-2.0 选项 |
+| Linux ARM64 | Ubuntu 24.04 ARM64 | Ubuntu 实际提供的 Qt 5/WebEngine 包，准确版本写入 metadata | OS Mbed TLS，选择 Apache-2.0 选项 |
 | macOS x86_64 | macos-15-intel | 官方 Qt 5.15.2 clang_64，含 WebEngine | 系统 SecureTransport |
 | macOS ARM64 | macos-15 | Homebrew Qt 5.15.19，macOS 15 ARM64 bottle | 系统 SecureTransport |
 

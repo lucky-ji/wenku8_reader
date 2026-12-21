@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "ClientWindow.h"
 #include "DesktopNotices.h"
 #include "Icons.h"
@@ -110,7 +110,7 @@ namespace Wenku8::Reader
         {
             pText->setPlainText(
                 "此运行目录未附带完整的第三方版权文件。请使用完整安装包查看许可证，或从 GitHub 主仓"
-                "库获取源码。应用内「开源许可」仍可查看项目与主要组件的许可正文。");
+                "库获取源码。应用内「软件许可」仍可查看项目与主要组件的许可正文。");
             pSearch->setEnabled(false);
         }
         else

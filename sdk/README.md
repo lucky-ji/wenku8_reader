@@ -2,7 +2,7 @@
 
 SDK 是与界面无关的 C++17 库。它实现协议、HTTP 传输抽象、解析、缓存、目录与正文访问、书架和下载存储；不依赖 Qt、Android WebView、Windows 窗口或应用资源。
 
-SDK 使用独立的语义版本。当前库版本为 **1.1.0**，可通过 `Wenku8::sdkVersion()` 查询实际链接的库。
+SDK 使用独立的语义版本。当前库版本为 **1.1.1**，可通过 `Wenku8::sdkVersion()` 查询实际链接的库。
 
 ## 目录与边界
 
@@ -65,4 +65,4 @@ Wenku8::Client oSingleAttempt(oClientOptions, {}, oRetry);
 
 Android NDK r21 的共享 libc++ 缺少 `std::filesystem` 时，可通过 `WENKU8_ANDROID_FILESYSTEM_SOURCE_DIR` 指向匹配的 LLVM 9 filesystem 源码；不得以不匹配的 C++ 运行库替换 Qt 的运行库。
 
-本项目与 SDK 的许可证为 GPL-2.0-only。依赖原始许可证见仓库 `licenses/`，固定版本与源码来源见 [依赖说明](../docs/DEPENDENCIES.md)。
+自 1.1.1 起，SDK 自有代码采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。第 2 条排除 Anthropic 及协议定义的其他主体。再分发时请保留版权与授权声明及第 2 条。依赖原始许可证见仓库 `licenses/`，固定版本与源码来源见 [依赖说明](../docs/DEPENDENCIES.md)。

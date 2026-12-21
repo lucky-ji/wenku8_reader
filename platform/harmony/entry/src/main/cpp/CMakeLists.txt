@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 cmake_minimum_required(VERSION 3.24)
 project(Wenku8HarmonyBridge LANGUAGES C CXX)
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a release source archive from clean project sources and matching dependencies."""
 from pathlib import Path
 import argparse
@@ -192,7 +192,7 @@ def runPackaging(strDefaultPlatform="windows"):
             "project/ contains the clean C++ SDK, Qt 5 client, platform adapters, build scripts and licenses.\n"
             "dependencies/ contains matching, unmodified third-party sources and original notices.\n"
             + strPlatformNotes + "\n\n"
-            "Build instructions: project/docs/BUILDING.md. Project/SDK license: GPL-2.0-only.\n"
+            "Build instructions: project/docs/BUILDING.md. Project/SDK license: MIT + NO CLAUDE (MITNC-1.0).\n"
             "Third-party components retain their original copyright and licenses.\n"
             "Qt source trees intentionally retain upstream tests and fixtures required to preserve original sources; "
             "these are not application debug tools. Qt/VS/SDK binaries and local toolchain installations are not included.\n"

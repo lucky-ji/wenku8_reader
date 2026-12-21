@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "ClientWindow.h"
 #include "AppInfo.h"
 #include "AppUpdatePanel.h"
@@ -159,7 +159,7 @@ namespace Wenku8::Reader
                     navigate(3);
                 });
         auto* pInformationGroup = settingsGroup(pLayout, "关于轻小说文库");
-        const QStringList vTitles{"版本说明", "更新日志", "开源许可"};
+        const QStringList vTitles{"版本说明", "更新日志", "软件许可"};
         const char* vNames[] = {"mobileVersion", "mobileChangelog", "mobileLicenses"};
         for (int nI = 0; nI < vTitles.size(); ++nI)
         {
@@ -182,7 +182,7 @@ namespace Wenku8::Reader
                 {
                     QDesktopServices::openUrl(applicationFeedbackUrl());
                 });
-        auto pRepository = action("开源项目", "mobileRepository", Icon::Book);
+        auto pRepository = action("项目源码", "mobileRepository", Icon::Book);
         addGroupAction(pInformationGroup, pRepository);
         connect(pRepository, &QPushButton::clicked, pPage,
                 []
@@ -273,7 +273,7 @@ namespace Wenku8::Reader
     {
         if (m_bLoadingBusy || nSection < 0 || nSection > 2)
             return;
-        const auto strTitle = QStringList{"版本说明", "更新日志", "开源许可"}[nSection];
+        const auto strTitle = QStringList{"版本说明", "更新日志", "软件许可"}[nSection];
         QVBoxLayout* pLayout = nullptr;
         auto pPage = nSection == 2 ? scrollPage(pLayout) : new QWidget;
         if (nSection != 2)
@@ -284,9 +284,9 @@ namespace Wenku8::Reader
         pPage->setObjectName("appInformationPage");
         if (nSection == 2)
         {
-            pLayout->addWidget(paragraph("开源许可", "bookTitle"));
+            pLayout->addWidget(paragraph(strTitle, "bookTitle"));
             pLayout->addWidget(paragraph(
-                "本应用采用 GPL-2.0-only。感谢以下开源项目；各组件的版权和许可证按原文保留。"));
+                "轻小说文库与 C++ SDK 的自有代码采用 MIT + NO CLAUDE（MITNC-1.0）。第三方组件遵循各自的许可证。"));
             auto pOverview = action("版权与许可说明", "licenseOverview", Icon::Book);
             pLayout->addWidget(pOverview);
             connect(pOverview, &QPushButton::clicked, this,
@@ -296,7 +296,7 @@ namespace Wenku8::Reader
                     });
             if (!mobileMode())
             {
-                auto pComplete = action("完整第三方版权声明\nQt WebEngine、Chromium 与全部随附组件",
+                auto pComplete = action("完整第三方版权声明\n查看随附组件的原始许可与版权信息",
                                         "desktopCompleteNotices", Icon::List);
                 pLayout->addWidget(pComplete);
                 connect(pComplete, &QPushButton::clicked, this,
@@ -350,7 +350,7 @@ namespace Wenku8::Reader
         {
             auto pLinks = new QHBoxLayout;
             auto pFeedback = action("意见反馈", "informationFeedback", Icon::Discover);
-            auto pRepository = action("开源项目", "informationRepository", Icon::Book);
+            auto pRepository = action("项目源码", "informationRepository", Icon::Book);
             pFeedback->setProperty("textAction", true);
             pRepository->setProperty("textAction", true);
             pFeedback->setProperty("mobileRow", false);

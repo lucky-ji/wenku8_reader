@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 (()=>{
  const origin=ORIGIN,base=new URL(origin);
  if(location.origin!==base.origin)return false;

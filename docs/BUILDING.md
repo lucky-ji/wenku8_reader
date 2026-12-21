@@ -7,7 +7,7 @@ git clone https://github.com/lucky-ji/wenku8_reader.git
 cd wenku8_reader
 ```
 
-默认获取 `main` 分支。可执行 `git switch --detach v1.0.11` 获取正式版本代码。最新环境与构建说明见主仓库的 [构建指南](https://github.com/lucky-ji/wenku8_reader/blob/main/docs/BUILDING.md)。
+默认获取 `main` 分支。可执行 `git switch --detach v1.0.12` 获取正式版本代码。最新环境与构建说明见主仓库的 [构建指南](https://github.com/lucky-ji/wenku8_reader/blob/main/docs/BUILDING.md)。
 
 工程与 SDK 源码、平台适配、构建脚本及许可证均在主仓库中。Qt、NDK 等环境另行安装；未随仓库保存的第三方依赖源码按 [依赖来源](DEPENDENCIES.md) 获取，不从 Release 附件取得工程源码。
 
@@ -44,7 +44,9 @@ cmake --install build/windows --prefix out/windows
 MSI 脚本使用 Python 3 与 WiX Toolset 3。先准备完整的部署目录：
 
 ```powershell
-python platform/windows/build_msi.py --stage out/windows/bin --wix C:/Tools/WiX/bin --output out/installer --version 1.0.11
+Copy-Item LICENSE out/windows/bin/LICENSE.txt
+Copy-Item THIRD_PARTY_NOTICES.md out/windows/bin/NOTICES.txt
+python platform/windows/build_msi.py --stage out/windows/bin --wix C:/Tools/WiX/bin --output out/installer --version 1.0.12
 ```
 
 `--stage` 指向经过检查的应用根目录；将许可证、图标及其他分发文件与程序一起放在该目录。发布附件仅包含编译好的程序；源码入口为主仓库及 [匹配依赖来源](DEPENDENCIES.md)。保留完整许可证、实际依赖版本及必要构建信息，不把开发机的 Qt 或 VS 安装目录加入 Git。
@@ -82,7 +84,7 @@ cmake --build --preset android-apk-qt5
 
 原生依赖的构建原则：
 
-- Mbed TLS 3.6.5：相同 Android CMake toolchain、ARM64/API21、Release、PIC；关闭测试和示例程序，安装静态库。本项目采用 GPL-2.0-or-later 许可选项。
+- Mbed TLS 3.6.5：相同 Android CMake toolchain、ARM64/API21、Release、PIC；关闭测试和示例程序，安装静态库。本项目采用 Apache-2.0 许可选项。
 - cURL 8.0.1：相同 toolchain，静态库、HTTP-only、Mbed TLS 后端；关闭命令行程序、测试以及未提供的 SSH、PSL、IDN、压缩依赖。导出 CMake 包配置。
 - GNU libiconv 1.17/libcharset：交叉编译目标 `aarch64-linux-android`，NDK Clang 的 API21 target，静态库、PIC；不得链接主机 iconv。
 

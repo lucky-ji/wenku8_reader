@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "ClientWindow.h"
 #include "DownloadManager.h"
 #include "DownloadTaskPanel.h"
@@ -1052,7 +1052,7 @@ namespace Wenku8::Reader
                 "F6：在正文和侧栏之间切换焦点\nCtrl+Alt+1 至 Ctrl+Alt+4：切换侧栏功能\n"
                 "PageUp / PageDown、← / →：正文聚焦时翻页\nF11：切换全屏\nEsc：关闭侧栏或退出全屏");
         });
-        const QStringList vInfoTitles{"版本说明", "更新日志", "开源许可"};
+        const QStringList vInfoTitles{"版本说明", "更新日志", "软件许可"};
         const char* vActionNames[] = {"aboutVersion", "aboutChangelog", "aboutLicenses"};
         for (int nI = 0; nI < vInfoTitles.size(); ++nI)
         {
@@ -1064,7 +1064,7 @@ namespace Wenku8::Reader
                         showAppInformation(nI);
                     });
         }
-        auto* pRepository = pHelp->addAction("GitHub 开源项目");
+        auto* pRepository = pHelp->addAction("GitHub 项目源码");
         auto* pFeedback = pHelp->addAction("意见反馈");
         connect(pRepository, &QAction::triggered, this, []
         {
@@ -1283,7 +1283,7 @@ namespace Wenku8::Reader
                 });
         pGate->addStretch();
         auto* pWelcomeLinks = label(
-            "<a href=\"" + applicationRepositoryUrl().toString() + "\">开源项目</a> · "
+            "<a href=\"" + applicationRepositoryUrl().toString() + "\">项目源码</a> · "
             "<a href=\"" + applicationFeedbackUrl().toString() + "\">意见反馈</a>", "welcomeLinks");
         pWelcomeLinks->setTextFormat(Qt::RichText);
         pWelcomeLinks->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);

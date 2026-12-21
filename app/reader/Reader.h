@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #ifndef Q_MOC_RUN
 #include "Wenku8Download.h"

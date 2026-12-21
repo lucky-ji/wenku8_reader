@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import { webview } from '@kit.ArkWeb';
 import { http } from '@kit.NetworkKit';
 import { util } from '@kit.ArkTS';

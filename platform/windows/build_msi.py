@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a per-user x64 or x86 MSI from a clean windeployqt staging directory."""
 import argparse
 import hashlib
@@ -177,7 +177,7 @@ def buildInstaller(pStage, pWix, pOutput, strVersion, strArchitecture="x64"):
         Target="[INSTALLFOLDER]wenku8_client.exe", WorkingDirectory="INSTALLFOLDER", Icon="AppIcon"
     )
     addElement(
-        oShortcuts, "Shortcut", Id="LicenseShortcut", Name="开源许可与源码信息",
+        oShortcuts, "Shortcut", Id="LicenseShortcut", Name="软件许可与源码信息",
         Target="[INSTALLFOLDER]NOTICES.txt", WorkingDirectory="INSTALLFOLDER"
     )
     addElement(oShortcuts, "RemoveFolder", Id="RemoveAppMenu", On="uninstall")
@@ -192,11 +192,13 @@ def buildInstaller(pStage, pWix, pOutput, strVersion, strArchitecture="x64"):
     addElement(oProduct, "WixVariable", Id="WixUILicenseRtf", Value=str(pOutput / "license.rtf"))
     addElement(oProduct, "UIRef", Id="WixUI_InstallDir")
     addElement(oProduct, "UIRef", Id="WixUI_ErrorProgressText")
-    strLicense = (pStage / "licenses/REFERENCE-GPL-2.0.txt").read_text(encoding="utf-8-sig")
+    strLicense = (pStage / "LICENSE.txt").read_text(encoding="utf-8-sig")
     strEscaped = strLicense.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}").replace("\n", "\\par\n")
+    # The MITNC-1.0 text uses em dashes. Preserve them in the ANSI RTF dialog.
+    strEscaped = strEscaped.replace("\u2014", r"\emdash ")
     (pOutput / "license.rtf").write_text(
         "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\fs18 " + strEscaped + "}",
-        encoding="ascii", errors="replace"
+        encoding="ascii"
     )
     pSource = pOutput / "Wenku8Reader.wxs"
     pObject = pOutput / "Wenku8Reader.wixobj"
